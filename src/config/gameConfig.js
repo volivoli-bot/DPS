@@ -3,9 +3,16 @@
  * Change values in this file only — other modules read from GAME_CONFIG.
  */
 export const GAME_CONFIG = {
-  world: {
+  /** Logical camera viewport. The canvas letterboxes to this aspect. */
+  view: {
     width: 1280,
     height: 720,
+  },
+
+  world: {
+    /** Wider than the view so the camera can pan across the island. */
+    width: 2560,
+    height: 840,
   },
 
   loop: {
@@ -21,12 +28,14 @@ export const GAME_CONFIG = {
   match: {
     roundsToWin: 2,
     maxRounds: 3,
+    /** Tanks per side. Owner will confirm 1, 3, or 4. Default stays 1. */
+    tanksPerSide: 1,
   },
 
   turn: {
     /** Player turn clock in seconds (MOVE + AIM). 0 disables. */
-    timerSeconds: 30,
-    /** After this many completed turns, sudden-death water would rise (M2). */
+    timerSeconds: 45,
+    /** After this many completed turns, sudden-death water rises. */
     suddenDeathAfterTurns: 20,
     waterRisePx: 20,
   },
@@ -39,7 +48,7 @@ export const GAME_CONFIG = {
     barrelLength: 28,
     barrelWidth: 5,
     /** Rest offset: tank center sits this many px above the surface. */
-    groundOffset: 12,
+    groundOffset: 24,
     moveSpeed: 90,
     fuelPerTurn: 120,
     maxSlopeDeg: 50,
@@ -67,13 +76,13 @@ export const GAME_CONFIG = {
   power: {
     /** Muzzle speed at minPower / maxPower (px/s). */
     minSpeed: 220,
-    maxSpeed: 900,
+    maxSpeed: 1040,
   },
 
   physics: {
     gravity: 520,
     /** Hard cap so a runaway shell cannot loop forever. */
-    maxFlightSeconds: 8,
+    maxFlightSeconds: 10,
     /** Max travel per collision sample. Must stay below thinnest terrain. */
     maxSubstepPx: 1,
     /** Ignore the firing tank until the shell has left this radius. */
@@ -81,12 +90,11 @@ export const GAME_CONFIG = {
   },
 
   wind: {
-    /** M2: set max > 0 to enable wind. Physics already applies it. */
     enabled: true,
-    min: 0,
-    max: 0,
+    min: 0.6,
+    max: 3.4,
     /** Horizontal acceleration (px/s²) per wind unit. */
-    accelPerUnit: 18,
+    accelPerUnit: 22,
   },
 
   hint: {
@@ -103,7 +111,7 @@ export const GAME_CONFIG = {
 
   weapon: {
     standard: {
-      id: 'standard',
+      id: 'bazooka',
       craterRadius: 34,
       maxDamage: 42,
       /** Damage is maxDamage * (1 - dist/radius) ^ falloffExponent. */
@@ -112,13 +120,106 @@ export const GAME_CONFIG = {
     },
   },
 
+  weapons: {
+    defaultId: 'bazooka',
+    fuseMin: 1,
+    fuseMax: 5,
+    fuseDefault: 3,
+    grenadeRestitution: 0.62,
+    grenadeFriction: 0.86,
+    clusterCount: 5,
+    clusterSpread: 180,
+    airstrikeCount: 5,
+    airstrikeSpacing: 36,
+    airstrikeHeight: 40,
+    dynamiteFuse: 3,
+    dynamiteOffset: 30,
+    startAmmo: {
+      bazooka: Infinity,
+      grenade: 3,
+      cluster: 2,
+      airstrike: 1,
+      dynamite: 2,
+      teleport: 1,
+    },
+    list: {
+      bazooka: {
+        id: 'bazooka',
+        name: 'Bazooka',
+        wind: true,
+        craterRadius: 34,
+        maxDamage: 42,
+        falloffExponent: 1,
+        directHitBonusDamage: 8,
+      },
+      grenade: {
+        id: 'grenade',
+        name: 'Grenade',
+        wind: true,
+        craterRadius: 32,
+        maxDamage: 40,
+        falloffExponent: 1,
+        directHitBonusDamage: 6,
+      },
+      cluster: {
+        id: 'cluster',
+        name: 'Cluster',
+        wind: true,
+        craterRadius: 30,
+        maxDamage: 36,
+        falloffExponent: 1,
+        directHitBonusDamage: 4,
+        child: {
+          id: 'clusterling',
+          craterRadius: 18,
+          maxDamage: 18,
+          falloffExponent: 1,
+          directHitBonusDamage: 2,
+        },
+      },
+      airstrike: {
+        id: 'airstrike',
+        name: 'Air strike',
+        wind: false,
+        craterRadius: 26,
+        maxDamage: 28,
+        falloffExponent: 1,
+        directHitBonusDamage: 4,
+      },
+      dynamite: {
+        id: 'dynamite',
+        name: 'Dynamite',
+        wind: false,
+        craterRadius: 40,
+        maxDamage: 48,
+        falloffExponent: 1,
+        directHitBonusDamage: 6,
+      },
+      teleport: {
+        id: 'teleport',
+        name: 'Teleport',
+        wind: false,
+        craterRadius: 0,
+        maxDamage: 0,
+        falloffExponent: 1,
+        directHitBonusDamage: 0,
+      },
+    },
+  },
+
   explosion: {
-    particleCount: 28,
-    particleSpeed: 220,
+    particleCount: 26,
+    smokeCount: 10,
+    debrisCount: 12,
+    particleSpeed: 240,
     particleLife: 0.55,
-    shakePx: 10,
+    smokeLife: 0.9,
+    shakePx: 8,
     shakeSeconds: 0.28,
+    flashSeconds: 0.12,
+    ringSeconds: 0.35,
     scorchRadiusScale: 1.15,
+    muzzleSeconds: 0.08,
   },
 
   terrain: {
@@ -133,47 +234,108 @@ export const GAME_CONFIG = {
     ],
     spawnPadWidth: 70,
     spawnPadBlend: 36,
-    playerSpawnX: 180,
-    aiSpawnX: 1100,
+    playerSpawnX: 500,
+    aiSpawnX: 2060,
     strataBandPx: 18,
-    /** Pixel-sand collapse after a crater so dirt does not float. */
-    collapseColumns: true,
+    /**
+     * Island maps keep caves, overhangs, and floating islets, so dirt does
+     * not collapse into a heightmap column after a crater.
+     */
+    collapseColumns: false,
+    waterMargin: 240,
+    islandThickness: 168,
+    caveCount: 3,
+    isletCount: 2,
+    bridgeGap: 150,
+    girderThickness: 10,
+  },
+
+  water: {
+    /** Resting waterline. Tanks that touch it are destroyed. */
+    levelY: 742,
+    deep: '#163a66',
+    mid: '#1f5f96',
+    foam: '#9fd4ff',
+  },
+
+  knockback: {
+    radiusScale: 1.85,
+    impulse: 420,
+    upwardBias: 160,
+    gravity: 980,
+    groundFriction: 0.82,
+    airDrag: 0.995,
+    restSpeed: 18,
+    maxSeconds: 2.4,
+    stepDt: 1 / 120,
   },
 
   camera: {
     followLerp: 6,
     returnLerp: 4,
     shellLookAhead: 40,
+    minZoom: 0.55,
+    maxZoom: 1.9,
+    defaultZoom: 1.22,
+    /** Short landscape phones start closer so tanks stay readable. */
+    phoneDefaultZoom: 1.55,
+    phoneMaxHeight: 500,
+    wheelZoomStep: 0.08,
+    panDragPx: 8,
   },
 
   render: {
-    maxDpr: 2,
-    skyTop: '#1b1f3b',
-    skyBottom: '#f08a5d',
+    maxDpr: 3,
+    outline: '#1d1b2e',
+    outlineWidth: 4,
+    tankScale: 2,
+    skyTop: '#2a1d4a',
+    skyMid: '#c4513a',
+    skyBottom: '#f0a15a',
+    sun: '#ffe08a',
+    sunGlow: 'rgba(255, 196, 92, 0.35)',
+    mountainFar: '#3b2f5c',
+    duneMid: '#7a3f4f',
+    cloud: 'rgba(255, 214, 196, 0.55)',
     terrain: '#c2703d',
     terrainDark: '#8a4a28',
     terrainDeep: '#5c3018',
-    terrainHighlight: '#d4894f',
+    terrainLip: '#e9a15a',
+    terrainHighlight: '#e9a15a',
+    terrainRim: '#3a2218',
+    rock: '#6d3b28',
     player: '#2ec4b6',
     playerDark: '#1a8a80',
+    playerLight: '#7eefe4',
     enemy: '#e63946',
     enemyDark: '#9b2430',
-    barrel: '#1d2433',
-    shell: '#ffe8a3',
-    hint: 'rgba(255, 244, 214, 0.9)',
-    hudBg: 'rgba(16, 18, 32, 0.72)',
+    enemyLight: '#ff7a84',
+    barrel: '#2a2438',
+    tread: '#1a1724',
+    shell: '#fff4c2',
+    shellGlow: 'rgba(255, 220, 120, 0.55)',
+    hint: 'rgba(255, 244, 214, 0.95)',
+    hudBg: 'rgba(16, 18, 32, 0.78)',
     hudText: '#f4efe6',
     hpBack: '#2a2030',
+    hpPlayer: '#3ddc84',
+    hpEnemy: '#e63946',
     fuel: '#f4d35e',
     danger: '#e63946',
-    water: 'rgba(40, 90, 160, 0.55)',
+    water: '#1f5f96',
+    waterDeep: '#163a66',
+    waterFoam: '#9fd4ff',
+    girder: '#8d93a3',
+    girderDark: '#4d5362',
+    smoke: 'rgba(70, 62, 78, 0.55)',
+    flash: '#fff6d0',
   },
 
   ai: {
     difficulty: 'normal',
     thinkDelaySeconds: 0.55,
     aimPreviewSeconds: 0.7,
-    angleMinDeg: 95,
+    angleMinDeg: 20,
     angleMaxDeg: 175,
     angleStepDeg: 3,
     powerMin: 40,
@@ -193,10 +355,61 @@ export const GAME_CONFIG = {
   },
 
   waves: {
-    /** Agreed change: plane waves every 3 turns (both sides). M2 implements planes. */
+    /** Agreed change: plane waves every 3 turns (both sides). */
     everyNTurns: 3,
     minPlanes: 3,
     maxPlanes: 5,
+    speedMin: 88,
+    speedMax: 150,
+    altitudeMin: 64,
+    altitudeMax: 168,
+    hitRadius: 22,
+    bomberChance: 0.34,
+    carpetBombCount: 5,
+    carpetBombSpacing: 52,
+    carpetDelaySeconds: 1.4,
+    bombGravity: 420,
+    bombWeapon: {
+      id: 'bomb',
+      craterRadius: 28,
+      maxDamage: 30,
+      falloffExponent: 1,
+      directHitBonusDamage: 4,
+    },
+  },
+
+  objects: {
+    barrelCount: 5,
+    barrelRadius: 13,
+    barrelWeapon: {
+      id: 'barrel',
+      craterRadius: 44,
+      maxDamage: 50,
+      falloffExponent: 1,
+      directHitBonusDamage: 6,
+    },
+    mineCount: 6,
+    mineRadius: 9,
+    mineArmSeconds: 2,
+    mineProximityPx: 38,
+    mineTickSeconds: 1.15,
+    mineWeapon: {
+      id: 'mine',
+      craterRadius: 30,
+      maxDamage: 34,
+      falloffExponent: 1,
+      directHitBonusDamage: 4,
+    },
+    sceneryCount: 8,
+    sceneryRadius: 16,
+    crateEveryTurns: 1,
+    crateRadius: 15,
+    crateFallSpeed: 62,
+    crateWindScale: 0.55,
+    healthHeal: 25,
+    coinCrateAmount: 15,
+    spawnClearPx: 78,
+    minSpacingPx: 46,
   },
 
   economy: {
@@ -229,8 +442,12 @@ export const GAME_CONFIG = {
   },
 
   input: {
-    keyAngleSpeed: 50,
-    keyPowerSpeed: 40,
+    keyAngleSpeed: 42,
+    keyPowerSpeed: 38,
+    holdRepeatDelay: 0.28,
+    holdRepeatRate: 0.07,
+    buttonStepAngle: 2,
+    buttonStepPower: 3,
   },
 };
 

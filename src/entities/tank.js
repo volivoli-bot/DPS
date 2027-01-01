@@ -1,9 +1,11 @@
 import { restY, settleTank } from '../terrain/settle.js';
 
-export function createTank({ id, x, mask, config, angleDeg }) {
+export function createTank({ id, side, x, mask, config, angleDeg }) {
   const y = restY(mask, x, config);
+  const team = side ?? (String(id).startsWith('ai') ? 'ai' : 'player');
   return {
     id,
+    side: team,
     x,
     y,
     hp: config.tank.maxHp,
@@ -12,7 +14,10 @@ export function createTank({ id, x, mask, config, angleDeg }) {
     angleDeg,
     power: config.aim.defaultPower,
     fuel: config.tank.fuelPerTurn,
-    facing: id === 'player' ? 1 : -1,
+    facing: team === 'player' ? 1 : -1,
+    vx: 0,
+    vy: 0,
+    airborne: false,
   };
 }
 
@@ -28,7 +33,9 @@ export function tryMoveTank(tank, dir, dt, mask, config, canMoveTo) {
   if (!canMoveTo(mask, tank.x, nextX, config)) return 0;
   const used = Math.abs(nextX - tank.x);
   tank.x = nextX;
-  settleTank(tank, mask, config);
+  tank.facing = Math.sign(dir) || tank.facing;
+  tank.treadPhase = (tank.treadPhase ?? 0) + used;
+  settleTank(tank, mask, config, config.water.levelY);
   tank.fuel = Math.max(0, tank.fuel - used);
   return used;
 }

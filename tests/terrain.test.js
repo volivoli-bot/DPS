@@ -1,12 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_CONFIG } from '../src/config/gameConfig.js';
 import { createRng } from '../src/core/rng.js';
-import { generateTerrain } from '../src/terrain/generate.js';
+import { generateTerrain, canMoveTo, slopeDeg } from '../src/terrain/generate.js';
+import { tryMoveTank } from '../src/entities/tank.js';
 import { createTerrainMask } from '../src/terrain/mask.js';
 import { restY, settleTank } from '../src/terrain/settle.js';
 import { createTank } from '../src/entities/tank.js';
 
 const config = GAME_CONFIG;
+
+describe('reverse movement', () => {
+  it('treats flat ground slope as near zero in both directions', () => {
+    const mask = createTerrainMask(200, 120);
+    mask.fillFromHeights(new Float32Array(200).fill(60));
+    expect(Math.abs(slopeDeg(mask, 80, 4))).toBeLessThan(1);
+    expect(Math.abs(slopeDeg(mask, 80, -4))).toBeLessThan(1);
+    expect(canMoveTo(mask, 80, 79, config)).toBe(true);
+    expect(canMoveTo(mask, 80, 81, config)).toBe(true);
+  });
+
+  it('lets the player tank drive left and right on a seeded map', () => {
+    const { mask } = generateTerrain(createRng('qa1:r1'), config);
+    const left = createTank({
+      id: 'player', x: config.terrain.playerSpawnX, mask, config, angleDeg: 52,
+    });
+    const right = createTank({
+      id: 'player', x: config.terrain.playerSpawnX, mask, config, angleDeg: 52,
+    });
+    let leftMoved = 0;
+    let rightMoved = 0;
+    for (let i = 0; i < 30; i += 1) {
+      leftMoved += tryMoveTank(left, -1, 1 / 60, mask, config, canMoveTo);
+      rightMoved += tryMoveTank(right, 1, 1 / 60, mask, config, canMoveTo);
+    }
+    expect(leftMoved).toBeGreaterThan(10);
+    expect(rightMoved).toBeGreaterThan(10);
+    expect(left.facing).toBe(-1);
+    expect(right.facing).toBe(1);
+  });
+});
 
 describe('terrain generation', () => {
   it('is deterministic for a seed', () => {
