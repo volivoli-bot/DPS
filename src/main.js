@@ -12,7 +12,9 @@ import {
   drawFx,
   drawHint,
   drawMuzzle,
+  drawObjects,
   drawParticles,
+  drawPlanes,
   drawShell,
   drawSky,
   drawTank,
@@ -234,6 +236,8 @@ function render() {
     ctx.translate(-game.camera.x, -game.camera.y);
     drawWater(ctx, config, game.waterY ?? config.water.levelY, game.clock ?? 0);
     ctx.drawImage(terrainView.canvas, 0, 0);
+    drawObjects(ctx, game.objects, config);
+    drawPlanes(ctx, game.wave, config);
     if (game.units) {
       const showActive = !game.machine.is(States.MENU, States.ROUND_END, States.MATCH_END);
       const active = game.activeTank();

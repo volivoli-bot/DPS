@@ -23,6 +23,22 @@ import {
 import { createWorldCollision } from '../physics/collision.js';
 import { applyKnockback, stepTankBody } from '../physics/knockback.js';
 import {
+  applyCratePickup,
+  destroyObject,
+  dropCrate,
+  objectsInBlast,
+  spawnMapObjects,
+  stepObjects,
+} from './objects.js';
+import {
+  bombHits,
+  carpetStrip,
+  killPlane,
+  spawnWave,
+  stepPlanes,
+  waveClear,
+} from './planes.js';
+import {
   hintPath,
   muzzlePosition,
   simulateTrajectory,
@@ -70,6 +86,10 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     shopOpen: false,
     pendingWave: false,
     knockTime: 0,
+    objects: [],
+    wave: null,
+    pickups: { player: [], ai: [] },
+    blastQueue: [],
 
     activeTank() {
       return game.tanks[game.activeId];
@@ -147,34 +167,47 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
 
       if (machine.is(States.MOVE, States.AIM) && game.activeId === 'player') {
+        tickWorld(dt);
         tickPlayerTimer(dt);
         if (machine.is(States.MOVE)) updatePlayerMove(dt, input);
         if (machine.is(States.MOVE, States.AIM)) updatePlayerAim(dt, input);
         refreshHint();
+        flushBlasts();
+        if (checkRoundOver()) return;
         return;
       }
 
       if (machine.is(States.MOVE, States.AIM) && game.activeId === 'ai') {
+        tickWorld(dt);
         updateAiTurn(dt);
         refreshHint();
+        flushBlasts();
+        if (checkRoundOver()) return;
         return;
       }
 
       if (machine.is(States.FIRING)) {
+        tickWorld(dt);
         updateFiring(dt);
+        flushBlasts();
         return;
       }
 
       if (machine.is(States.RESOLVE)) {
+        tickWorld(dt);
         stepKnockback(dt);
-        if (game.phaseTime > 0.85 && tanksAtRest()) finishResolve();
-        else if (game.phaseTime > config.knockback.maxSeconds + 0.4) finishResolve();
+        flushBlasts();
+        if (game.phaseTime > 0.85 && tanksAtRest() && bombsAtRest()) finishResolve();
+        else if (game.phaseTime > config.knockback.maxSeconds + 1.2) finishResolve();
         return;
       }
 
       if (machine.is(States.WAVE)) {
-        game.pendingWave = false;
-        afterWave();
+        tickWorld(dt);
+        flushBlasts();
+        if (checkRoundOver()) return;
+        if (game.phaseTime > 0.4 && waveClear(game.wave)) afterWave();
+        else if (game.phaseTime > 8) afterWave();
       }
     },
   };
@@ -233,6 +266,11 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.camera.x = Math.max(0, config.terrain.playerSpawnX - config.view.width / (2 * game.camera.zoom));
     game.camera.y = 80;
     game.knockTime = 0;
+    game.objects = spawnMapObjects(game.rng, game.mask, config, game.waterY, game.units);
+    game.wave = null;
+    game.pickups = { player: [], ai: [] };
+    game.blastQueue = [];
+    game.waveTurn = -1;
   }
 
   function syncSideTanks() {
@@ -259,6 +297,17 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.shopOpen = false;
     game.camera.mode = 'arena';
     game.camera.userLock = 0;
+
+    if (config.objects.crateEveryTurns > 0
+      && game.completedTurns % config.objects.crateEveryTurns === 0) {
+      dropCrate(game.rng, game.mask, config, game.waterY, game.objects);
+    }
+    if (shouldSpawnWave(config, game.completedTurns) && game.waveTurn !== game.completedTurns) {
+      game.wave = spawnWave(game.rng, config);
+      game.waveTurn = game.completedTurns;
+      game.banner = 'PLANES';
+      events.emit('wave', { turn: game.completedTurns });
+    }
 
     if (shouldOpenShop(config, game.activeId)) {
       machine.go(States.SHOP);
@@ -343,6 +392,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         config,
         rng: game.rng,
         difficulty: game.difficulty,
+        objects: game.objects,
+        planes: game.wave?.planes ?? [],
       });
       tank._shot = shot;
       tank.angleDeg = shot.angleDeg;
@@ -385,6 +436,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       ownerId: shell.ownerId,
       config: collisionConfig(),
       armed: shell.armed,
+      objects: game.objects,
+      planes: game.wave?.planes ?? [],
     });
     const hit = stepLiveProjectile(shell, dt, game.wind, collision, config);
     if (hit) resolveImpact(hit);
@@ -405,46 +458,25 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     const weapon = config.weapon.standard;
     const shooter = game.activeTank();
 
-    if (hit.type === 'terrain' || hit.type === 'tank' || hit.type === 'water') {
-      if (hit.type !== 'water') {
-        game.mask.carveCircle(hit.x, hit.y, weapon.craterRadius);
-        if (config.terrain.collapseColumns) game.mask.collapseColumns();
-      }
-      spawnExplosion(hit.x, hit.y);
-      addShake(game.camera, config);
-      game.fx.push(
-        { kind: 'flash', x: hit.x, y: hit.y, life: config.explosion.flashSeconds, maxLife: config.explosion.flashSeconds },
-        { kind: 'ring', x: hit.x, y: hit.y, life: config.explosion.ringSeconds, maxLife: config.explosion.ringSeconds },
-      );
-      const results = applyExplosionDamage(game.units, hit, weapon, config);
-      applyKnockback(game.units, hit, weapon, config);
-      game.knockTime = 0;
-      for (const r of results) {
-        if (r.damage > 0) {
-          const tank = game.units.find((unit) => unit.id === r.id);
-          if (!tank) continue;
-          game.damageNumbers.push({
-            x: tank.x,
-            y: tank.y - 24,
-            text: `-${Math.round(r.damage)}`,
-            life: 0.9,
-            maxLife: 0.9,
-          });
-        }
-      }
-      const dealt = results
-        .filter((r) => {
-          const tank = game.units.find((unit) => unit.id === r.id);
-          return tank && tank.side !== shooter.side;
-        })
-        .reduce((sum, r) => sum + r.damage, 0);
-      const directHit = hit.type === 'tank' && hit.tankId !== shooter.id;
-      game.wallets[game.activeId] = awardShotCoins(
-        game.wallets[game.activeId],
-        { damage: dealt, directHit },
-        config,
-      );
+    if (hit.type === 'plane') {
+      awardPlaneHit(hit);
+      syncSideTanks();
+      events.emit('resolve', { hit });
+      return;
     }
+
+    if (hit.type === 'object') {
+      const obj = game.objects.find((item) => item.id === hit.objectId);
+      if (obj?.kind === 'barrel' || obj?.kind === 'mine') {
+        queueBlast(hit.x, hit.y, obj.kind === 'barrel' ? config.objects.barrelWeapon : config.objects.mineWeapon, obj);
+      } else if (obj) {
+        destroyObject(obj);
+        detonate(hit, weapon, shooter);
+      }
+    } else if (hit.type === 'terrain' || hit.type === 'tank' || hit.type === 'water' || hit.type === 'plane') {
+      detonate(hit, weapon, shooter);
+    }
+    flushBlasts();
 
     syncSideTanks();
     events.emit('resolve', { hit });
@@ -516,16 +548,19 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     }
     if (checkRoundOver()) return;
 
-    game.pendingWave = shouldSpawnWave(config, game.completedTurns);
-    if (game.pendingWave) {
+    if (game.wave && !waveClear(game.wave)) {
+      game.pendingWave = true;
       machine.go(States.WAVE);
-      events.emit('wave', { turn: game.completedTurns });
+      game.phaseTime = 0;
       return;
     }
+    game.wave = null;
     switchTurn();
   }
 
   function afterWave() {
+    game.pendingWave = false;
+    game.wave = null;
     if (checkRoundOver()) return;
     switchTurn();
   }
@@ -572,6 +607,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       ownerId: tank.id,
       config: collisionConfig(),
       armed: { ready: false },
+      objects: game.objects,
+      planes: game.wave?.planes ?? [],
     });
     const sim = simulateTrajectory({
       origin,
@@ -659,6 +696,158 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       n.y -= 22 * dt;
     }
     game.damageNumbers = game.damageNumbers.filter((n) => n.life > 0);
+  }
+
+  function tickWorld(dt) {
+    const eventsOut = stepObjects(game.objects, dt, {
+      mask: game.mask,
+      tanks: game.units,
+      wind: game.wind,
+      config,
+      waterY: game.waterY,
+    });
+    for (const event of eventsOut) {
+      if (event.type === 'mineBlow') {
+        const mine = game.objects.find((obj) => obj.id === event.id);
+        queueBlast(event.x, event.y, config.objects.mineWeapon, mine);
+      } else if (event.type === 'cratePickup') {
+        const tank = game.units.find((unit) => unit.id === event.tankId);
+        if (!tank) continue;
+        const result = applyCratePickup(event.crate, tank, game.wallets[tank.side], config);
+        game.wallets[tank.side] = result.wallet;
+        if (result.kind === 'weapon') game.pickups[tank.side].push(result.weapon);
+        const label = result.kind === 'health' ? `+${result.amount}` : result.kind === 'coin' ? `+${result.amount}c` : 'WEAPON';
+        game.damageNumbers.push({
+          x: tank.x,
+          y: tank.y - 28,
+          text: label,
+          life: 1,
+          maxLife: 1,
+        });
+      } else if (event.type === 'mineTick') {
+        game.damageNumbers.push({
+          x: event.x,
+          y: event.y - 16,
+          text: 'TICK',
+          life: 0.5,
+          maxLife: 0.5,
+        });
+      }
+    }
+
+    if (game.wave) {
+      const planeEvents = stepPlanes(game.wave, dt, config);
+      for (const event of planeEvents) {
+        if (event.type === 'carpet') carpetStrip(game.wave, event, config);
+      }
+      for (const bomb of game.wave.bombs) {
+        if (!bomb.alive) continue;
+        const hit = bombHits(bomb, game.mask, game.units, game.waterY);
+        if (!hit) continue;
+        bomb.alive = false;
+        queueBlast(hit.x, hit.y, config.waves.bombWeapon, null);
+      }
+    }
+  }
+
+  function detonate(hit, weapon, shooter) {
+    if (hit.type !== 'water' && hit.type !== 'plane') {
+      game.mask.carveCircle(hit.x, hit.y, weapon.craterRadius);
+      if (config.terrain.collapseColumns) game.mask.collapseColumns();
+    }
+    spawnExplosion(hit.x, hit.y);
+    addShake(game.camera, config);
+    game.fx.push(
+      { kind: 'flash', x: hit.x, y: hit.y, life: config.explosion.flashSeconds, maxLife: config.explosion.flashSeconds },
+      { kind: 'ring', x: hit.x, y: hit.y, life: config.explosion.ringSeconds, maxLife: config.explosion.ringSeconds },
+    );
+    const results = applyExplosionDamage(game.units, hit, weapon, config);
+    applyKnockback(game.units, hit, weapon, config);
+    game.knockTime = 0;
+    for (const r of results) {
+      if (r.damage > 0) {
+        const tank = game.units.find((unit) => unit.id === r.id);
+        if (!tank) continue;
+        game.damageNumbers.push({
+          x: tank.x,
+          y: tank.y - 24,
+          text: `-${Math.round(r.damage)}`,
+          life: 0.9,
+          maxLife: 0.9,
+        });
+      }
+    }
+    if (shooter) {
+      const dealt = results
+        .filter((r) => {
+          const tank = game.units.find((unit) => unit.id === r.id);
+          return tank && tank.side !== shooter.side;
+        })
+        .reduce((sum, r) => sum + r.damage, 0);
+      const directHit = hit.type === 'tank' && hit.tankId !== shooter.id;
+      game.wallets[game.activeId] = awardShotCoins(
+        game.wallets[game.activeId],
+        { damage: dealt, directHit },
+        config,
+      );
+    }
+    queueNearbyObjects(hit, weapon.craterRadius * 1.15);
+  }
+
+  function queueNearbyObjects(hit, radius) {
+    for (const obj of objectsInBlast(game.objects, hit, radius)) {
+      if (obj.kind === 'barrel' || obj.kind === 'mine') {
+        queueBlast(
+          obj.x,
+          obj.y,
+          obj.kind === 'barrel' ? config.objects.barrelWeapon : config.objects.mineWeapon,
+          obj,
+        );
+      } else {
+        destroyObject(obj);
+      }
+    }
+  }
+
+  function queueBlast(x, y, weapon, source) {
+    if (source) {
+      if (!source.alive && source._queued) return;
+      source._queued = true;
+      destroyObject(source);
+    }
+    game.blastQueue.push({ x, y, weapon });
+  }
+
+  function flushBlasts() {
+    let guard = 0;
+    while (game.blastQueue.length && guard < 24) {
+      guard += 1;
+      const blast = game.blastQueue.shift();
+      detonate({ type: 'terrain', x: blast.x, y: blast.y }, blast.weapon, null);
+    }
+  }
+
+  function awardPlaneHit(hit) {
+    const plane = game.wave?.planes.find((item) => item.id === hit.planeId);
+    const result = killPlane(plane, game.wave, config);
+    if (!result) return;
+    game.wallets[game.activeId] = {
+      ...game.wallets[game.activeId],
+      coins: game.wallets[game.activeId].coins + result.coins,
+    };
+    game.damageNumbers.push({
+      x: hit.x,
+      y: hit.y - 12,
+      text: `+${result.coins}c`,
+      life: 1,
+      maxLife: 1,
+    });
+    spawnExplosion(hit.x, hit.y);
+  }
+
+  function bombsAtRest() {
+    if (!game.wave) return true;
+    return game.wave.bombs.every((bomb) => !bomb.alive);
   }
 
   game.previewWorld();

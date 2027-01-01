@@ -3,7 +3,15 @@
  * Samples the segment densely; callers still substep so each segment is short.
  */
 
-export function createWorldCollision({ mask, tanks, ownerId, config, armed }) {
+export function createWorldCollision({
+  mask,
+  tanks,
+  ownerId,
+  config,
+  armed,
+  objects = [],
+  planes = [],
+}) {
   return {
     hitTest(prev, next) {
       if (next.y >= (config.water?.levelY ?? config.world.height)) {
@@ -36,10 +44,30 @@ export function createWorldCollision({ mask, tanks, ownerId, config, armed }) {
             return { type: 'tank', tankId: tank.id, x: next.x, y: next.y };
           }
         }
+        for (const obj of objects) {
+          if (!obj.alive) continue;
+          const radius = objectHitRadius(obj);
+          if (segmentHitsCircle(prev, next, obj.x, obj.y, radius)) {
+            return { type: 'object', objectId: obj.id, kind: obj.kind, x: next.x, y: next.y };
+          }
+        }
+        for (const plane of planes) {
+          if (!plane.alive) continue;
+          if (segmentHitsCircle(prev, next, plane.x, plane.y, plane.radius ?? config.waves.hitRadius)) {
+            return { type: 'plane', planeId: plane.id, x: next.x, y: next.y };
+          }
+        }
       }
       return null;
     },
   };
+}
+
+function objectHitRadius(obj) {
+  if (obj.kind === 'crate' && obj.chute) return obj.radius + 10;
+  if (obj.kind === 'tree') return obj.radius + 6;
+  if (obj.kind === 'car') return obj.radius + 8;
+  return obj.radius;
 }
 
 export function sweepTerrain(mask, prev, next) {

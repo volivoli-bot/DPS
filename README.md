@@ -18,6 +18,8 @@ The game is static files only: open `index.html` from any static host (including
 
 Watch the enemy turn, then repeat. Wind shifts each turn. A round ends when a side has no tanks left, including tanks knocked into the water. The match is best of 3. Team size is `match.tanksPerSide` in config (default 1).
 
+**Objects.** Oil barrels explode when hit and can chain. Mines arm after 2 seconds, tick when a tank comes close, then blow. Crates parachute in with health, coins, or a weapon pickup. Trees, rocks, signs, and wrecked cars block shots until they break. Every 3 turns a plane wave crosses the sky; shooting a plane awards coins, and bombers can carpet-bomb a strip.
+
 Keyboard, mouse, and touch are all supported.
 
 ## Tunables
@@ -33,7 +35,7 @@ npm install
 npm test
 ```
 
-Tests cover physics (including substep collision and hint/live path match), damage, economy, terrain settle, island water, knockback, camera, team size, and AI shot safety.
+Tests cover physics (including substep collision and hint/live path match), damage, economy, terrain settle, island water, knockback, camera, team size, map objects, plane coins, and AI shot safety.
 
 ## Deploy
 

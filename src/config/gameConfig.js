@@ -268,10 +268,61 @@ export const GAME_CONFIG = {
   },
 
   waves: {
-    /** Agreed change: plane waves every 3 turns (both sides). M2 implements planes. */
+    /** Agreed change: plane waves every 3 turns (both sides). */
     everyNTurns: 3,
     minPlanes: 3,
     maxPlanes: 5,
+    speedMin: 88,
+    speedMax: 150,
+    altitudeMin: 64,
+    altitudeMax: 168,
+    hitRadius: 22,
+    bomberChance: 0.34,
+    carpetBombCount: 5,
+    carpetBombSpacing: 52,
+    carpetDelaySeconds: 1.4,
+    bombGravity: 420,
+    bombWeapon: {
+      id: 'bomb',
+      craterRadius: 28,
+      maxDamage: 30,
+      falloffExponent: 1,
+      directHitBonusDamage: 4,
+    },
+  },
+
+  objects: {
+    barrelCount: 5,
+    barrelRadius: 13,
+    barrelWeapon: {
+      id: 'barrel',
+      craterRadius: 44,
+      maxDamage: 50,
+      falloffExponent: 1,
+      directHitBonusDamage: 6,
+    },
+    mineCount: 6,
+    mineRadius: 9,
+    mineArmSeconds: 2,
+    mineProximityPx: 38,
+    mineTickSeconds: 1.15,
+    mineWeapon: {
+      id: 'mine',
+      craterRadius: 30,
+      maxDamage: 34,
+      falloffExponent: 1,
+      directHitBonusDamage: 4,
+    },
+    sceneryCount: 8,
+    sceneryRadius: 16,
+    crateEveryTurns: 1,
+    crateRadius: 15,
+    crateFallSpeed: 62,
+    crateWindScale: 0.55,
+    healthHeal: 25,
+    coinCrateAmount: 15,
+    spawnClearPx: 78,
+    minSpacingPx: 46,
   },
 
   economy: {

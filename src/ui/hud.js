@@ -7,6 +7,7 @@ export function createHud(root) {
       </div>
       <div class="turn-banner" id="hud-turn">YOUR TURN</div>
       <div class="stat" id="hud-round"><canvas class="hud-icon" id="icon-trophy" width="18" height="18"></canvas><span id="hud-round-text">R1 0-0</span></div>
+      <div class="stat" id="hud-coins"><canvas class="hud-icon" id="icon-coin" width="18" height="18"></canvas><span id="hud-coins-text">0c</span></div>
       <div class="stat" id="hud-timer"><canvas class="hud-icon" id="icon-clock" width="18" height="18"></canvas><span id="hud-timer-text">45</span></div>
       <button type="button" class="icon-btn" id="hud-full" title="Fullscreen">⛶</button>
     </div>
@@ -61,12 +62,15 @@ export function createHud(root) {
   `;
 
   drawHudIcon(root.querySelector('#icon-trophy'), 'trophy');
+  drawHudIcon(root.querySelector('#icon-coin'), 'coin');
   drawHudIcon(root.querySelector('#icon-clock'), 'clock');
 
   const els = {
     round: root.querySelector('#hud-round-text'),
     turn: root.querySelector('#hud-turn'),
     timer: root.querySelector('#hud-timer-text'),
+    coins: root.querySelector('#hud-coins-text'),
+>>>>>>> c685790 (Add W2 barrels, mines, crates, scenery, and plane waves)
     wind: root.querySelector('#hud-wind'),
     windPips: root.querySelector('#hud-wind-pips'),
     fuel: root.querySelector('#hud-fuel'),
@@ -157,6 +161,7 @@ export function createHud(root) {
     },
     sync(game) {
       els.round.textContent = `R${game.round} ${game.score.player}-${game.score.ai}`;
+      els.coins.textContent = `${game.wallets?.player?.coins ?? 0}c`;
       els.turn.textContent = turnLabel(game);
       els.timer.textContent = game.timerLeft > 0 ? String(Math.ceil(game.timerLeft)) : '—';
       const wind = game.wind ?? 0;
@@ -242,6 +247,7 @@ function turnLabel(game) {
   const phase = game.machine.state;
   if (phase === 'MENU') return 'MENU';
   if (phase === 'ROUND_END' || phase === 'MATCH_END') return 'ROUND OVER';
+  if (phase === 'WAVE' || game.banner === 'PLANES') return 'PLANES';
   if (game.activeId === 'ai') return 'ENEMY TURN';
   return 'YOUR TURN';
 }

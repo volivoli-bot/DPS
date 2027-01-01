@@ -15,6 +15,8 @@ export function chooseShot({
   config,
   rng,
   difficulty = config.ai.difficulty,
+  objects = [],
+  planes = [],
 }) {
   const weapon = config.weapon.standard;
   const candidates = [];
@@ -34,6 +36,8 @@ export function chooseShot({
         weapon,
         angleDeg: angle,
         power,
+        objects,
+        planes,
       });
       if (evald.selfDamage > config.ai.maxSelfDamage) continue;
       if (evald.hitsSelf) continue;
@@ -53,6 +57,8 @@ export function chooseShot({
     weapon,
     angleDeg: noisy.angleDeg,
     power: noisy.power,
+    objects,
+    planes,
   });
 
   const chosen = noisyEval.selfDamage > config.ai.maxSelfDamage || noisyEval.hitsSelf
@@ -76,6 +82,8 @@ export function evaluateShot({
   weapon,
   angleDeg,
   power,
+  objects = [],
+  planes = [],
 }) {
   const origin = muzzlePosition(shooter, angleDeg, config);
   const collision = createWorldCollision({
@@ -84,6 +92,8 @@ export function evaluateShot({
     ownerId: shooter.id,
     config,
     armed: { ready: false },
+    objects,
+    planes,
   });
   const sim = simulateTrajectory({
     origin,
@@ -113,6 +123,10 @@ export function evaluateShot({
   if (impact.type === 'bounds' || impact.type === 'timeout') score -= 15;
   if (impact.type === 'water') score -= 8;
   if (enemyNearWater && enemyDist < weapon.craterRadius * config.knockback.radiusScale) score += 36;
+  if (impact.type === 'plane') score += 28;
+  if (impact.type === 'object' && (impact.kind === 'barrel' || impact.kind === 'mine') && enemyDist < 90) {
+    score += 22;
+  }
   score -= enemyDist * 0.02;
 
   return {
@@ -152,7 +166,7 @@ function fallbackSafeShot(shooter, tanks, mask, wind, config, weapon) {
   const angleDeg = toward > 0 ? 125 : 55;
   const power = 70;
   return evaluateShot({
-    shooter, tanks, mask, wind, config, weapon, angleDeg, power,
+    shooter, tanks, mask, wind, config, weapon, angleDeg, power, objects: [], planes: [],
   });
 }
 

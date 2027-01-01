@@ -247,6 +247,151 @@ function drawRidge(ctx, color, base, amp, freq, phase) {
   ctx.fill();
 }
 
+export function drawObjects(ctx, objects, config) {
+  for (const obj of objects ?? []) {
+    if (!obj.alive) continue;
+    ctx.save();
+    ctx.translate(obj.x, obj.y);
+    if (obj.kind === 'barrel') drawBarrel(ctx, obj, config);
+    else if (obj.kind === 'mine') drawMine(ctx, obj, config);
+    else if (obj.kind === 'crate') drawCrate(ctx, obj, config);
+    else if (obj.kind === 'tree') drawTree(ctx, obj, config);
+    else if (obj.kind === 'rock') drawRock(ctx, obj, config);
+    else if (obj.kind === 'sign') drawSign(ctx, obj, config);
+    else if (obj.kind === 'car') drawCar(ctx, obj, config);
+    ctx.restore();
+  }
+}
+
+export function drawPlanes(ctx, wave, config) {
+  if (!wave) return;
+  for (const plane of wave.planes) {
+    if (!plane.alive) continue;
+    ctx.save();
+    ctx.translate(plane.x, plane.y);
+    ctx.scale(Math.sign(plane.vx) || 1, 1);
+    ctx.fillStyle = plane.kind === 'bomber' ? '#6b4a2a' : '#d9dde8';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, plane.kind === 'bomber' ? 26 : 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = config.render.outline;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = plane.kind === 'bomber' ? '#c4513a' : '#2ec4b6';
+    ctx.fillRect(-6, -3, 10, 5);
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(-16, -10);
+    ctx.lineTo(8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const bomb of wave.bombs) {
+    if (!bomb.alive) continue;
+    ctx.fillStyle = '#2a2438';
+    ctx.beginPath();
+    ctx.ellipse(bomb.x, bomb.y, 5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBarrel(ctx, obj, config) {
+  ctx.fillStyle = '#c0392b';
+  roundRect(ctx, -10, -14, 20, 26, 4);
+  ctx.fill();
+  strokeOutline(ctx, config);
+  ctx.fillStyle = '#f4d35e';
+  ctx.fillRect(-10, -4, 20, 4);
+  ctx.fillStyle = '#7a1f18';
+  ctx.fillRect(-10, 6, 20, 3);
+}
+
+function drawMine(ctx, obj, config) {
+  ctx.fillStyle = obj.armed ? '#3a3548' : '#5c5670';
+  ctx.beginPath();
+  ctx.arc(0, 2, obj.radius, 0, Math.PI * 2);
+  ctx.fill();
+  strokeOutline(ctx, config);
+  ctx.fillStyle = obj.ticking ? '#e63946' : '#f4d35e';
+  ctx.beginPath();
+  ctx.arc(0, 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCrate(ctx, obj, config) {
+  if (obj.chute) {
+    ctx.strokeStyle = '#f4efe6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -obj.radius);
+    ctx.lineTo(-16, -28);
+    ctx.moveTo(8, -obj.radius);
+    ctx.lineTo(16, -28);
+    ctx.stroke();
+    ctx.fillStyle = '#f0a15a';
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 18, 8, 0, Math.PI, 0);
+    ctx.fill();
+    strokeOutline(ctx, config);
+  }
+  const color = obj.crateKind === 'health' ? '#3ddc84' : obj.crateKind === 'coin' ? '#f4d35e' : '#7eefe4';
+  ctx.fillStyle = color;
+  roundRect(ctx, -12, -12, 24, 22, 3);
+  ctx.fill();
+  strokeOutline(ctx, config);
+  ctx.fillStyle = '#1d1b2e';
+  ctx.font = '700 10px Trebuchet MS, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(obj.crateKind === 'health' ? '+' : obj.crateKind === 'coin' ? '$' : 'W', 0, 4);
+}
+
+function drawTree(ctx, obj, config) {
+  ctx.fillStyle = '#5c3018';
+  ctx.fillRect(-3, -2, 6, 16);
+  ctx.fillStyle = '#2f7d4a';
+  ctx.beginPath();
+  ctx.arc(0, -10, 14, 0, Math.PI * 2);
+  ctx.fill();
+  strokeOutline(ctx, config);
+}
+
+function drawRock(ctx, obj, config) {
+  ctx.fillStyle = config.render.rock;
+  ctx.beginPath();
+  ctx.moveTo(-14, 8);
+  ctx.lineTo(-8, -8);
+  ctx.lineTo(6, -12);
+  ctx.lineTo(15, 4);
+  ctx.lineTo(4, 10);
+  ctx.closePath();
+  ctx.fill();
+  strokeOutline(ctx, config);
+}
+
+function drawSign(ctx, obj, config) {
+  ctx.fillStyle = '#5c3018';
+  ctx.fillRect(-2, -2, 4, 16);
+  ctx.fillStyle = '#f4d35e';
+  roundRect(ctx, -12, -16, 24, 14, 2);
+  ctx.fill();
+  strokeOutline(ctx, config);
+}
+
+function drawCar(ctx, obj, config) {
+  ctx.fillStyle = '#8d93a3';
+  roundRect(ctx, -18, -6, 36, 12, 3);
+  ctx.fill();
+  strokeOutline(ctx, config);
+  ctx.fillStyle = '#4d5362';
+  ctx.fillRect(-8, -14, 16, 8);
+  ctx.fillStyle = '#1a1724';
+  ctx.beginPath();
+  ctx.arc(-10, 7, 4, 0, Math.PI * 2);
+  ctx.arc(10, 7, 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function drawWater(ctx, config, waterY, time = 0) {
   const { width, height } = config.world;
   const bottom = height + 480;
