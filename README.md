@@ -1,6 +1,6 @@
 # DPS
 
-Turn-based 2D artillery duel for the browser. You and a computer tank take turns moving, aiming, and firing across destructible terrain.
+Turn-based 2D artillery duel for the browser. You and a computer tank take turns moving, aiming, and firing across a destructible island surrounded by water.
 
 The game is static files only: open `index.html` from any static host (including GitHub Pages). There is no build step.
 
@@ -14,7 +14,9 @@ The game is static files only: open `index.html` from any static host (including
 
 **Aim.** Use the ANGLE − / + and POWER − / + buttons, `↑`/`↓` for angle, and `W`/`S` or Page Up/Down for power. Dragging from the tank still aims. The dotted hint shows only the first part of the arc. **FIRE**, `Space`, or `Enter` shoots.
 
-Watch the enemy turn, then repeat. A round ends when a tank is destroyed or falls off the map. The match is best of 3.
+**Camera.** Drag empty ground or sky to pan. Pinch or use the mouse wheel to zoom. The camera follows the shell, then returns to the active tank.
+
+Watch the enemy turn, then repeat. Wind shifts each turn. A round ends when a side has no tanks left, including tanks knocked into the water. The match is best of 3. Team size is `match.tanksPerSide` in config (default 1).
 
 Keyboard, mouse, and touch are all supported.
 
@@ -31,7 +33,7 @@ npm install
 npm test
 ```
 
-Tests cover physics (including substep collision and hint/live path match), damage, economy, terrain settle, and AI shot safety.
+Tests cover physics (including substep collision and hint/live path match), damage, economy, terrain settle, island water, knockback, camera, team size, and AI shot safety.
 
 ## Deploy
 

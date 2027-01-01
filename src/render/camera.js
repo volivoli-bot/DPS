@@ -2,20 +2,30 @@ export function createCamera(config) {
   return {
     x: 0,
     y: 0,
+    zoom: config.camera.defaultZoom,
     shakeX: 0,
     shakeY: 0,
     shakeTime: 0,
     mode: 'arena',
+    userLock: 0,
   };
 }
 
 export function updateCamera(camera, dt, focus, config) {
-  const targetX = focus ? focus.x - config.world.width / 2 : 0;
-  const targetY = focus ? focus.y - config.world.height / 2 : 0;
-  const lerp = camera.mode === 'shell' ? config.camera.followLerp : config.camera.returnLerp;
-  const t = 1 - Math.exp(-lerp * dt);
-  camera.x += (clamp(targetX, 0, 0) - camera.x) * t;
-  camera.y += (clamp(targetY, 0, 0) - camera.y) * t;
+  const view = config.view;
+  if (camera.userLock > 0) {
+    camera.userLock -= dt;
+  } else {
+    const zoom = camera.zoom || config.camera.defaultZoom;
+    const targetX = focus ? focus.x - view.width / (2 * zoom) : camera.x;
+    const targetY = focus ? focus.y - view.height / (2 * zoom) : camera.y;
+    const lerp = camera.mode === 'shell' ? config.camera.followLerp : config.camera.returnLerp;
+    const t = 1 - Math.exp(-lerp * dt);
+    camera.x += (targetX - camera.x) * t;
+    camera.y += (targetY - camera.y) * t;
+  }
+
+  clampCamera(camera, config);
 
   if (camera.shakeTime > 0) {
     camera.shakeTime -= dt;
@@ -26,6 +36,46 @@ export function updateCamera(camera, dt, focus, config) {
     camera.shakeX = 0;
     camera.shakeY = 0;
   }
+}
+
+export function panCamera(camera, dx, dy, config) {
+  camera.x -= dx / camera.zoom;
+  camera.y -= dy / camera.zoom;
+  camera.userLock = 2.4;
+  clampCamera(camera, config);
+}
+
+export function zoomCamera(camera, nextZoom, anchor, config) {
+  const prev = camera.zoom;
+  const zoom = clamp(nextZoom, config.camera.minZoom, config.camera.maxZoom);
+  if (anchor) {
+    const worldX = camera.x + anchor.x / prev;
+    const worldY = camera.y + anchor.y / prev;
+    camera.zoom = zoom;
+    camera.x = worldX - anchor.x / zoom;
+    camera.y = worldY - anchor.y / zoom;
+  } else {
+    camera.zoom = zoom;
+  }
+  camera.userLock = 2.4;
+  clampCamera(camera, config);
+}
+
+export function clampCamera(camera, config) {
+  const zoom = camera.zoom || config.camera.defaultZoom;
+  const viewW = config.view.width / zoom;
+  const viewH = config.view.height / zoom;
+  const maxX = Math.max(0, config.world.width - viewW);
+  const maxY = Math.max(0, config.world.height - viewH);
+  camera.x = clamp(camera.x, 0, maxX);
+  camera.y = clamp(camera.y, 0, maxY);
+}
+
+export function screenToWorld(screenX, screenY, camera) {
+  return {
+    x: camera.x + screenX / camera.zoom,
+    y: camera.y + screenY / camera.zoom,
+  };
 }
 
 export function addShake(camera, config) {

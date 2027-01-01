@@ -29,6 +29,8 @@ function paintMask(image, mask, config) {
   const deep = hexToRgb(config.render.terrainDeep);
   const rim = hexToRgb(config.render.terrainRim);
   const rock = hexToRgb(config.render.rock);
+  const girder = hexToRgb(config.render.girder);
+  const girderDark = hexToRgb(config.render.girderDark);
   const band = config.terrain.strataBandPx;
 
   for (let x = 0; x < width; x += 1) {
@@ -41,7 +43,8 @@ function paintMask(image, mask, config) {
       }
       const depth = y - surface;
       let rgb = mid;
-      if (depth <= 5) rgb = lip;
+      if (mask.kindAt(x, y) === 2) rgb = ((x + y) % 8 < 4) ? girder : girderDark;
+      else if (depth <= 5) rgb = lip;
       else if (depth > band * 3) rgb = deep;
       else if (Math.floor(depth / band) % 2 === 1) rgb = dark;
 

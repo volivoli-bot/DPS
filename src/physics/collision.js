@@ -6,6 +6,9 @@
 export function createWorldCollision({ mask, tanks, ownerId, config, armed }) {
   return {
     hitTest(prev, next) {
+      if (next.y >= (config.water?.levelY ?? config.world.height)) {
+        return { type: 'water', x: next.x, y: next.y };
+      }
       if (next.y > config.world.height + config.tank.offMapMargin) {
         return { type: 'bounds', x: next.x, y: next.y };
       }

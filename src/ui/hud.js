@@ -7,7 +7,7 @@ export function createHud(root) {
       </div>
       <div class="turn-banner" id="hud-turn">YOUR TURN</div>
       <div class="stat" id="hud-round"><canvas class="hud-icon" id="icon-trophy" width="18" height="18"></canvas><span id="hud-round-text">R1 0-0</span></div>
-      <div class="stat" id="hud-timer"><canvas class="hud-icon" id="icon-clock" width="18" height="18"></canvas><span id="hud-timer-text">30</span></div>
+      <div class="stat" id="hud-timer"><canvas class="hud-icon" id="icon-clock" width="18" height="18"></canvas><span id="hud-timer-text">45</span></div>
       <button type="button" class="icon-btn" id="hud-full" title="Fullscreen">⛶</button>
     </div>
     <div class="controls">
@@ -183,7 +183,7 @@ export function createHud(root) {
       }
 
       if (!game.tanks) return;
-      const player = game.tanks.player;
+      const player = game.activeId === 'player' ? game.activeTank() : game.tanks.player;
       els.fuel.style.width = `${(player.fuel / game.config.tank.fuelPerTurn) * 100}%`;
       const active = game.activeTank();
       els.angle.textContent = `${Math.round(active.angleDeg)}°`;

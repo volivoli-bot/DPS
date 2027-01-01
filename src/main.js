@@ -16,6 +16,7 @@ import {
   drawShell,
   drawSky,
   drawTank,
+  drawWater,
 } from './render/draw.js';
 
 const config = GAME_CONFIG;
@@ -24,7 +25,14 @@ const ctx = canvas.getContext('2d');
 const hudRoot = document.getElementById('hud');
 const hud = createHud(hudRoot);
 const input = createInput(canvas);
-const view = { width: config.world.width, height: config.world.height };
+const view = {
+  width: config.view.width,
+  height: config.view.height,
+  config,
+  camera: null,
+  playerTank: null,
+  playerTurn: false,
+};
 
 let seed = seedFromSearch(window.location.search, randomSeedString());
 if (!new URLSearchParams(window.location.search).get('seed')) {
@@ -137,6 +145,10 @@ window.visualViewport?.addEventListener('scroll', resize);
 resize();
 
 function update(dt) {
+  view.camera = game.camera;
+  view.playerTank = game.tanks?.player ?? null;
+  view.playerTurn = game.activeId === 'player'
+    && (game.machine.state === States.MOVE || game.machine.state === States.AIM);
   input.held = hud.held;
   if (hud.held.has('fire')) {
     if (game.machine.state === States.MOVE) game.confirm();
@@ -188,9 +200,9 @@ function showMatchOverlay() {
 }
 
 function render() {
-  const scale = Math.max(canvas.width / config.world.width, canvas.height / config.world.height);
-  const ox = (canvas.width - config.world.width * scale) / 2;
-  const oy = (canvas.height - config.world.height * scale) / 2;
+  const scale = Math.max(canvas.width / config.view.width, canvas.height / config.view.height);
+  const ox = (canvas.width - config.view.width * scale) / 2;
+  const oy = (canvas.height - config.view.height * scale) / 2;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   ctx.imageSmoothingEnabled = true;
 
@@ -199,11 +211,16 @@ function render() {
     terrainView.rebuild(game.mask);
     ctx.save();
     ctx.translate(game.camera.shakeX, game.camera.shakeY);
+    ctx.scale(game.camera.zoom, game.camera.zoom);
+    ctx.translate(-game.camera.x, -game.camera.y);
+    drawWater(ctx, config, game.waterY ?? config.water.levelY, game.clock ?? 0);
     ctx.drawImage(terrainView.canvas, 0, 0);
-    if (game.tanks) {
+    if (game.units) {
       const showActive = !game.machine.is(States.MENU, States.ROUND_END, States.MATCH_END);
-      drawTank(ctx, game.tanks.player, config, showActive && game.activeId === 'player');
-      drawTank(ctx, game.tanks.ai, config, showActive && game.activeId === 'ai');
+      const active = game.activeTank();
+      for (const tank of game.units) {
+        drawTank(ctx, tank, config, showActive && tank === active);
+      }
     }
     if (game.machine.state === States.AIM || game.machine.state === States.MOVE) {
       drawHint(ctx, game.hint, config);

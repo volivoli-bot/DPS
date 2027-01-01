@@ -3,9 +3,16 @@
  * Change values in this file only — other modules read from GAME_CONFIG.
  */
 export const GAME_CONFIG = {
-  world: {
+  /** Logical camera viewport. The canvas letterboxes to this aspect. */
+  view: {
     width: 1280,
     height: 720,
+  },
+
+  world: {
+    /** Wider than the view so the camera can pan across the island. */
+    width: 2560,
+    height: 840,
   },
 
   loop: {
@@ -21,12 +28,14 @@ export const GAME_CONFIG = {
   match: {
     roundsToWin: 2,
     maxRounds: 3,
+    /** Tanks per side. Owner will confirm 1, 3, or 4. Default stays 1. */
+    tanksPerSide: 1,
   },
 
   turn: {
     /** Player turn clock in seconds (MOVE + AIM). 0 disables. */
-    timerSeconds: 30,
-    /** After this many completed turns, sudden-death water would rise (M2). */
+    timerSeconds: 45,
+    /** After this many completed turns, sudden-death water rises. */
     suddenDeathAfterTurns: 20,
     waterRisePx: 20,
   },
@@ -67,13 +76,13 @@ export const GAME_CONFIG = {
   power: {
     /** Muzzle speed at minPower / maxPower (px/s). */
     minSpeed: 220,
-    maxSpeed: 900,
+    maxSpeed: 1040,
   },
 
   physics: {
     gravity: 520,
     /** Hard cap so a runaway shell cannot loop forever. */
-    maxFlightSeconds: 8,
+    maxFlightSeconds: 10,
     /** Max travel per collision sample. Must stay below thinnest terrain. */
     maxSubstepPx: 1,
     /** Ignore the firing tank until the shell has left this radius. */
@@ -81,12 +90,11 @@ export const GAME_CONFIG = {
   },
 
   wind: {
-    /** M2: set max > 0 to enable wind. Physics already applies it. */
     enabled: true,
-    min: 0,
-    max: 0,
+    min: 0.6,
+    max: 3.4,
     /** Horizontal acceleration (px/s²) per wind unit. */
-    accelPerUnit: 18,
+    accelPerUnit: 22,
   },
 
   hint: {
@@ -139,17 +147,51 @@ export const GAME_CONFIG = {
     ],
     spawnPadWidth: 70,
     spawnPadBlend: 36,
-    playerSpawnX: 200,
-    aiSpawnX: 1080,
+    playerSpawnX: 500,
+    aiSpawnX: 2060,
     strataBandPx: 18,
-    /** Pixel-sand collapse after a crater so dirt does not float. */
-    collapseColumns: true,
+    /**
+     * Island maps keep caves, overhangs, and floating islets, so dirt does
+     * not collapse into a heightmap column after a crater.
+     */
+    collapseColumns: false,
+    waterMargin: 240,
+    islandThickness: 168,
+    caveCount: 3,
+    isletCount: 2,
+    bridgeGap: 150,
+    girderThickness: 10,
+  },
+
+  water: {
+    /** Resting waterline. Tanks that touch it are destroyed. */
+    levelY: 742,
+    deep: '#163a66',
+    mid: '#1f5f96',
+    foam: '#9fd4ff',
+  },
+
+  knockback: {
+    radiusScale: 1.85,
+    impulse: 420,
+    upwardBias: 160,
+    gravity: 980,
+    groundFriction: 0.82,
+    airDrag: 0.995,
+    restSpeed: 18,
+    maxSeconds: 2.4,
+    stepDt: 1 / 120,
   },
 
   camera: {
     followLerp: 6,
     returnLerp: 4,
     shellLookAhead: 40,
+    minZoom: 0.55,
+    maxZoom: 1.45,
+    defaultZoom: 0.82,
+    wheelZoomStep: 0.08,
+    panDragPx: 8,
   },
 
   render: {
@@ -190,7 +232,11 @@ export const GAME_CONFIG = {
     hpEnemy: '#e63946',
     fuel: '#f4d35e',
     danger: '#e63946',
-    water: 'rgba(40, 90, 160, 0.55)',
+    water: '#1f5f96',
+    waterDeep: '#163a66',
+    waterFoam: '#9fd4ff',
+    girder: '#8d93a3',
+    girderDark: '#4d5362',
     smoke: 'rgba(70, 62, 78, 0.55)',
     flash: '#fff6d0',
   },
@@ -199,7 +245,7 @@ export const GAME_CONFIG = {
     difficulty: 'normal',
     thinkDelaySeconds: 0.55,
     aimPreviewSeconds: 0.7,
-    angleMinDeg: 95,
+    angleMinDeg: 20,
     angleMaxDeg: 175,
     angleStepDeg: 3,
     powerMin: 40,

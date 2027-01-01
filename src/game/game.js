@@ -13,7 +13,15 @@ import { generateTerrain, canMoveTo } from '../terrain/generate.js';
 import { settleTank, fallDamage } from '../terrain/settle.js';
 import { applyExplosionDamage, applyFallDamage } from './damage.js';
 import { createWallet, awardShotCoins } from './economy.js';
+import {
+  livingTanks,
+  nextLivingIndex,
+  sideWiped,
+  spawnXs,
+  tanksPerSide,
+} from './teams.js';
 import { createWorldCollision } from '../physics/collision.js';
+import { applyKnockback, stepTankBody } from '../physics/knockback.js';
 import {
   hintPath,
   muzzlePosition,
@@ -37,7 +45,10 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     completedTurns: 0,
     activeId: 'player',
     tanks: null,
+    units: [],
+    turnIndex: { player: 0, ai: 0 },
     mask: null,
+    waterY: config.water.levelY,
     wind: 0,
     projectile: null,
     hint: [],
@@ -58,9 +69,14 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     matchWinner: null,
     shopOpen: false,
     pendingWave: false,
+    knockTime: 0,
 
     activeTank() {
       return game.tanks[game.activeId];
+    },
+
+    livingUnits() {
+      return game.units.filter((tank) => tank.alive);
     },
 
     startMatch() {
@@ -71,7 +87,6 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       beginRound();
     },
 
-    /** Build the round-1 world so the menu can draw terrain and tanks. */
     previewWorld() {
       prepareWorld();
     },
@@ -107,18 +122,12 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
     },
 
-    handleTaps(taps) {
-      for (const tap of taps) {
-        if (machine.is(States.MOVE) && tap.y > config.world.height * 0.7) {
-          // bottom taps are handled by HUD buttons
-        }
-      }
-    },
+    handleTaps() {},
 
     update(dt, input) {
       game.phaseTime += dt;
       game.clock += dt;
-      updateCamera(game.camera, dt, game.projectile, config);
+      updateCamera(game.camera, dt, cameraFocus(), config);
       stepParticles(dt);
       stepNumbers(dt);
       stepFx(dt);
@@ -131,7 +140,6 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
 
       if (machine.is(States.SHOP)) {
-        // M2: shop UI. Opening costs no action; M1 continues immediately.
         game.shopOpen = false;
         machine.go(States.MOVE);
         game.phaseTime = 0;
@@ -158,17 +166,24 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
 
       if (machine.is(States.RESOLVE)) {
-        if (game.phaseTime > 0.7) finishResolve();
+        stepKnockback(dt);
+        if (game.phaseTime > 0.85 && tanksAtRest()) finishResolve();
+        else if (game.phaseTime > config.knockback.maxSeconds + 0.4) finishResolve();
         return;
       }
 
       if (machine.is(States.WAVE)) {
-        // M2: spawn planes. Hook kept so turn order stays stable.
         game.pendingWave = false;
         afterWave();
       }
     },
   };
+
+  function cameraFocus() {
+    if (game.projectile) return game.projectile;
+    if (game.camera.mode === 'arena' && game.tanks) return game.activeTank();
+    return null;
+  }
 
   function beginRound() {
     if (machine.state !== States.ROUND_START) {
@@ -184,24 +199,26 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.rng = createRng(`${game.seed}:r${game.round}`);
     const generated = generateTerrain(game.rng, config);
     game.mask = generated.mask;
-    game.tanks = {
-      player: createTank({
-        id: 'player',
-        x: config.terrain.playerSpawnX,
-        mask: game.mask,
-        config,
-        angleDeg: config.aim.defaultPlayerAngleDeg,
-      }),
-      ai: createTank({
-        id: 'ai',
-        x: config.terrain.aiSpawnX,
-        mask: game.mask,
-        config,
-        angleDeg: config.aim.defaultAiAngleDeg,
-      }),
-    };
-    settleTank(game.tanks.player, game.mask, config);
-    settleTank(game.tanks.ai, game.mask, config);
+    game.waterY = generated.waterY ?? config.water.levelY;
+    const count = tanksPerSide(config);
+    game.units = [];
+    for (const side of ['player', 'ai']) {
+      const xs = spawnXs(side, count, config);
+      xs.forEach((x, i) => {
+        const tank = createTank({
+          id: count === 1 ? side : `${side}-${i}`,
+          side,
+          x,
+          mask: game.mask,
+          config,
+          angleDeg: side === 'player' ? config.aim.defaultPlayerAngleDeg : config.aim.defaultAiAngleDeg,
+        });
+        settleTank(tank, game.mask, config, game.waterY);
+        game.units.push(tank);
+      });
+    }
+    game.turnIndex = { player: 0, ai: 0 };
+    syncSideTanks();
     game.completedTurns = 0;
     game.activeId = game.round % 2 === 1 ? 'player' : 'ai';
     game.projectile = null;
@@ -212,6 +229,19 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.banner = `ROUND ${game.round}`;
     game.phaseTime = 0;
     game.camera.mode = 'arena';
+    game.camera.zoom = config.camera.defaultZoom;
+    game.camera.x = Math.max(0, config.terrain.playerSpawnX - config.view.width / (2 * game.camera.zoom));
+    game.camera.y = 80;
+    game.knockTime = 0;
+  }
+
+  function syncSideTanks() {
+    const playerTeam = game.units.filter((tank) => tank.side === 'player');
+    const aiTeam = game.units.filter((tank) => tank.side === 'ai');
+    game.tanks = {
+      player: playerTeam[game.turnIndex.player] ?? playerTeam[0],
+      ai: aiTeam[game.turnIndex.ai] ?? aiTeam[0],
+    };
   }
 
   function enterTurnBegin() {
@@ -227,6 +257,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.phaseTime = 0;
     game.banner = game.activeId === 'player' ? 'YOUR TURN' : 'ENEMY TURN';
     game.shopOpen = false;
+    game.camera.mode = 'arena';
+    game.camera.userLock = 0;
 
     if (shouldOpenShop(config, game.activeId)) {
       machine.go(States.SHOP);
@@ -253,6 +285,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     if (input.held?.has('right')) dir += 1;
     dir = Math.max(-1, Math.min(1, dir));
     tryMoveTank(game.tanks.player, dir, dt, game.mask, config, canMoveTo);
+    if (!game.tanks.player.alive) checkRoundOver();
     if (input.consumeConfirm?.()) game.confirm();
   }
 
@@ -265,7 +298,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     if (input.held?.has('angle-down')) tank.angleDeg -= config.input.keyAngleSpeed * dt;
     if (input.held?.has('power-up')) tank.power += config.input.keyPowerSpeed * dt;
     if (input.held?.has('power-down')) tank.power -= config.input.keyPowerSpeed * dt;
-    if (input.pointer.dragging) {
+    if (input.pointer.dragging && input.pointer.mode === 'aim') {
       const aim = aimFromDrag(tank, input.pointer, config);
       tank.angleDeg = aim.angleDeg;
       tank.power = aim.power;
@@ -304,7 +337,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
       const shot = chooseShot({
         shooter: tank,
-        tanks: [game.tanks.player, game.tanks.ai],
+        tanks: game.units,
         mask: game.mask,
         wind: game.wind,
         config,
@@ -337,6 +370,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.hint = [];
     game.aimArrow = null;
     game.camera.mode = 'shell';
+    game.camera.userLock = 0;
     machine.go(States.FIRING);
     game.phaseTime = 0;
     events.emit('fire', { ownerId: tank.id });
@@ -347,13 +381,20 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     if (!shell) return;
     const collision = createWorldCollision({
       mask: game.mask,
-      tanks: [game.tanks.player, game.tanks.ai],
+      tanks: game.units,
       ownerId: shell.ownerId,
-      config,
+      config: collisionConfig(),
       armed: shell.armed,
     });
     const hit = stepLiveProjectile(shell, dt, game.wind, collision, config);
     if (hit) resolveImpact(hit);
+  }
+
+  function collisionConfig() {
+    return {
+      ...config,
+      water: { ...config.water, levelY: game.waterY },
+    };
   }
 
   function resolveImpact(hit) {
@@ -362,25 +403,26 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.camera.mode = 'arena';
     game.lastImpact = hit;
     const weapon = config.weapon.standard;
+    const shooter = game.activeTank();
 
-    if (hit.type === 'terrain' || hit.type === 'tank') {
-      game.mask.carveCircle(hit.x, hit.y, weapon.craterRadius);
-      if (config.terrain.collapseColumns) game.mask.collapseColumns();
+    if (hit.type === 'terrain' || hit.type === 'tank' || hit.type === 'water') {
+      if (hit.type !== 'water') {
+        game.mask.carveCircle(hit.x, hit.y, weapon.craterRadius);
+        if (config.terrain.collapseColumns) game.mask.collapseColumns();
+      }
       spawnExplosion(hit.x, hit.y);
       addShake(game.camera, config);
       game.fx.push(
         { kind: 'flash', x: hit.x, y: hit.y, life: config.explosion.flashSeconds, maxLife: config.explosion.flashSeconds },
         { kind: 'ring', x: hit.x, y: hit.y, life: config.explosion.ringSeconds, maxLife: config.explosion.ringSeconds },
       );
-      const results = applyExplosionDamage(
-        [game.tanks.player, game.tanks.ai],
-        hit,
-        weapon,
-        config,
-      );
+      const results = applyExplosionDamage(game.units, hit, weapon, config);
+      applyKnockback(game.units, hit, weapon, config);
+      game.knockTime = 0;
       for (const r of results) {
         if (r.damage > 0) {
-          const tank = game.tanks[r.id];
+          const tank = game.units.find((unit) => unit.id === r.id);
+          if (!tank) continue;
           game.damageNumbers.push({
             x: tank.x,
             y: tank.y - 24,
@@ -390,8 +432,13 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
           });
         }
       }
-      const dealt = results.find((r) => r.id !== game.activeId)?.damage ?? 0;
-      const directHit = hit.type === 'tank' && hit.tankId !== game.activeId;
+      const dealt = results
+        .filter((r) => {
+          const tank = game.units.find((unit) => unit.id === r.id);
+          return tank && tank.side !== shooter.side;
+        })
+        .reduce((sum, r) => sum + r.damage, 0);
+      const directHit = hit.type === 'tank' && hit.tankId !== shooter.id;
       game.wallets[game.activeId] = awardShotCoins(
         game.wallets[game.activeId],
         { damage: dealt, directHit },
@@ -399,37 +446,75 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       );
     }
 
-    for (const tank of [game.tanks.player, game.tanks.ai]) {
-      const settled = settleTank(tank, game.mask, config);
-      if (settled.offMap) {
-        tank.alive = false;
-        tank.hp = 0;
-      } else if (settled.fell > 0) {
-        const dmg = applyFallDamage(tank, settled.fell, config, fallDamage);
-        if (dmg > 0) {
-          game.damageNumbers.push({
-            x: tank.x,
-            y: tank.y - 24,
-            text: `-${Math.round(dmg)}`,
-            life: 0.9,
-            maxLife: 0.9,
-          });
-        }
-      }
-    }
-
+    syncSideTanks();
     events.emit('resolve', { hit });
   }
 
+  function tanksAtRest() {
+    return game.units.every((tank) => {
+      if (!tank.alive) return true;
+      return !tank.airborne && Math.hypot(tank.vx ?? 0, tank.vy ?? 0) < config.knockback.restSpeed;
+    });
+  }
+
+  function stepKnockback(dt) {
+    game.knockTime += dt;
+    const steps = Math.max(1, Math.round(dt / config.knockback.stepDt));
+    const sub = dt / steps;
+    for (let i = 0; i < steps; i += 1) {
+      for (const tank of game.units) {
+        if (!tank.alive) continue;
+        const speed = Math.hypot(tank.vx ?? 0, tank.vy ?? 0);
+        if (!tank.airborne && speed < config.knockback.restSpeed) continue;
+        const result = stepTankBody(tank, sub, game.mask, config, game.waterY);
+        if (result.drowned) {
+          game.damageNumbers.push({
+            x: tank.x,
+            y: game.waterY - 18,
+            text: 'SPLASH',
+            life: 1.1,
+            maxLife: 1.1,
+          });
+        } else if (result.landed && result.fell > 0) {
+          const dmg = applyFallDamage(tank, result.fell, config, fallDamage);
+          if (dmg > 0) {
+            game.damageNumbers.push({
+              x: tank.x,
+              y: tank.y - 24,
+              text: `-${Math.round(dmg)}`,
+              life: 0.9,
+              maxLife: 0.9,
+            });
+          }
+        }
+      }
+    }
+  }
+
   function finishResolve() {
+    for (const tank of game.units) {
+      if (!tank.alive) continue;
+      const settled = settleTank(tank, game.mask, config, game.waterY);
+      if (settled.drowned || settled.offMap) {
+        tank.alive = false;
+        tank.hp = 0;
+      } else if (settled.fell > 0) {
+        applyFallDamage(tank, settled.fell, config, fallDamage);
+      }
+      tank.vx = 0;
+      tank.vy = 0;
+      tank.airborne = false;
+    }
+    syncSideTanks();
     game.projectile = null;
     game.completedTurns += 1;
-    const deadPlayer = !game.tanks.player.alive;
-    const deadAi = !game.tanks.ai.alive;
-    if (deadPlayer || deadAi) {
-      endRound(deadAi && !deadPlayer ? 'player' : deadPlayer && !deadAi ? 'ai' : 'draw');
-      return;
+    if (game.completedTurns > config.turn.suddenDeathAfterTurns) {
+      game.waterY -= config.turn.waterRisePx;
+      for (const tank of game.units) {
+        if (tank.alive) settleTank(tank, game.mask, config, game.waterY);
+      }
     }
+    if (checkRoundOver()) return;
 
     game.pendingWave = shouldSpawnWave(config, game.completedTurns);
     if (game.pendingWave) {
@@ -441,23 +526,28 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
   }
 
   function afterWave() {
-    const deadPlayer = !game.tanks.player.alive;
-    const deadAi = !game.tanks.ai.alive;
-    if (deadPlayer || deadAi) {
-      endRound(deadAi && !deadPlayer ? 'player' : 'ai');
-      return;
-    }
+    if (checkRoundOver()) return;
     switchTurn();
   }
 
-  function switchTurn() {
-    game.activeId = game.activeId === 'player' ? 'ai' : 'player';
-    if (game.tanks.ai) game.tanks.ai._moved = false;
-    enterTurnBeginFromResolve();
+  function checkRoundOver() {
+    const deadPlayer = sideWiped(game.units, 'player');
+    const deadAi = sideWiped(game.units, 'ai');
+    if (deadPlayer || deadAi) {
+      endRound(deadAi && !deadPlayer ? 'player' : deadPlayer && !deadAi ? 'ai' : 'draw');
+      return true;
+    }
+    return false;
   }
 
-  function enterTurnBeginFromResolve() {
-    // RESOLVE/WAVE already validated; enterTurnBegin expects those states.
+  function switchTurn() {
+    const nextSide = game.activeId === 'player' ? 'ai' : 'player';
+    const nextIdx = nextLivingIndex(game.units, nextSide, game.turnIndex[nextSide]);
+    if (nextIdx >= 0) game.turnIndex[nextSide] = nextIdx;
+    game.activeId = nextSide;
+    syncSideTanks();
+    const tank = game.activeTank();
+    if (tank) tank._moved = false;
     enterTurnBegin();
   }
 
@@ -478,9 +568,9 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     const origin = muzzlePosition(tank, tank.angleDeg, config);
     const collision = createWorldCollision({
       mask: game.mask,
-      tanks: [game.tanks.player, game.tanks.ai],
+      tanks: game.units,
       ownerId: tank.id,
-      config,
+      config: collisionConfig(),
       armed: { ready: false },
     });
     const sim = simulateTrajectory({
@@ -558,6 +648,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       p.y += p.vy * dt;
       p.vy += (p.kind === 'smoke' ? 20 : config.physics.gravity * 0.35) * dt;
       if (p.kind === 'smoke') p.r += 8 * dt;
+      if (config.wind.enabled) p.vx += game.wind * config.wind.accelPerUnit * 0.15 * dt;
     }
     game.particles = game.particles.filter((p) => p.life > 0);
   }

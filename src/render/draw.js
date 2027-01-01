@@ -1,5 +1,5 @@
 export function drawSky(ctx, config, time = 0) {
-  const { width, height } = config.world;
+  const { width, height } = config.view;
   const g = ctx.createLinearGradient(0, 0, 0, height);
   g.addColorStop(0, config.render.skyTop);
   g.addColorStop(0.55, config.render.skyMid);
@@ -7,7 +7,7 @@ export function drawSky(ctx, config, time = 0) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
 
-  const sunX = 1040;
+  const sunX = width * 0.81;
   const sunY = 168;
   ctx.fillStyle = config.render.sunGlow;
   ctx.beginPath();
@@ -25,9 +25,9 @@ export function drawSky(ctx, config, time = 0) {
 
 export function drawTank(ctx, tank, config, active) {
   if (!tank.alive) return;
-  const body = tank.id === 'player' ? config.render.player : config.render.enemy;
-  const dark = tank.id === 'player' ? config.render.playerDark : config.render.enemyDark;
-  const light = tank.id === 'player' ? config.render.playerLight : config.render.enemyLight;
+  const body = tank.side === 'player' ? config.render.player : config.render.enemy;
+  const dark = tank.side === 'player' ? config.render.playerDark : config.render.enemyDark;
+  const light = tank.side === 'player' ? config.render.playerLight : config.render.enemyLight;
   const w = config.tank.width + 10;
   const h = config.tank.height + 6;
   const face = tank.facing ?? (tank.id === 'player' ? 1 : -1);
@@ -211,18 +211,18 @@ function drawTankHud(ctx, tank, config) {
   ctx.fillStyle = 'rgba(16,18,32,0.75)';
   roundRect(ctx, x, y, w, 8, 4);
   ctx.fill();
-  ctx.fillStyle = tank.id === 'player' ? config.render.hpPlayer : config.render.hpEnemy;
+  ctx.fillStyle = tank.side === 'player' ? config.render.hpPlayer : config.render.hpEnemy;
   roundRect(ctx, x, y, w * Math.max(0, tank.hp / tank.maxHp), 8, 4);
   ctx.fill();
   ctx.font = '700 11px Trebuchet MS, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f4efe6';
-  ctx.fillText(`${tank.id === 'player' ? 'YOU' : 'FOE'} ${Math.round(tank.hp)}`, tank.x, y - 4);
+  ctx.fillText(`${tank.side === 'player' ? 'YOU' : 'FOE'} ${Math.round(tank.hp)}`, tank.x, y - 4);
 }
 
 function drawClouds(ctx, config, time) {
   ctx.fillStyle = config.render.cloud;
-  const drift = (time * 12) % (config.world.width + 160);
+  const drift = (time * 12) % (config.view.width + 160);
   for (const cloud of [[180, 78, 1], [520, 54, 0.8], [860, 96, 1.1]]) {
     const x = ((cloud[0] + drift) % (config.world.width + 180)) - 80;
     ctx.beginPath();
@@ -235,18 +235,36 @@ function drawClouds(ctx, config, time) {
 function drawRidge(ctx, color, base, amp, freq, phase) {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(0, configHeight());
-  for (let x = 0; x <= 1280; x += 16) {
+  const width = 1280;
+  const height = 720;
+  ctx.moveTo(0, height);
+  for (let x = 0; x <= width; x += 16) {
     const y = base + Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 2.2 + phase) * amp * 0.35;
     ctx.lineTo(x, y);
   }
-  ctx.lineTo(1280, 720);
+  ctx.lineTo(width, height);
   ctx.closePath();
   ctx.fill();
 }
 
-function configHeight() {
-  return 720;
+export function drawWater(ctx, config, waterY, time = 0) {
+  const { width, height } = config.world;
+  const bottom = height + 480;
+  const g = ctx.createLinearGradient(0, waterY, 0, bottom);
+  g.addColorStop(0, config.render.water);
+  g.addColorStop(1, config.render.waterDeep);
+  ctx.fillStyle = g;
+  ctx.fillRect(-80, waterY, width + 160, bottom - waterY);
+
+  ctx.strokeStyle = config.render.waterFoam;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 0; x <= width; x += 12) {
+    const y = waterY + Math.sin(x * 0.04 + time * 2.2) * 3;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
 }
 
 function strokeOutline(ctx, config) {
