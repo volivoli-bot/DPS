@@ -29,7 +29,7 @@ import {
 } from '../physics/trajectory.js';
 import { chooseMove, chooseShot } from '../ai/shooter.js';
 import { aimFromDrag } from '../input/controls.js';
-import { addShake, createCamera, updateCamera } from '../render/camera.js';
+import { addShake, createCamera, playZoom, updateCamera } from '../render/camera.js';
 
 export function createGame({ seed, config = GAME_CONFIG, events = createEventBus() }) {
   const machine = createStateMachine(events, States.MENU);
@@ -229,7 +229,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.banner = `ROUND ${game.round}`;
     game.phaseTime = 0;
     game.camera.mode = 'arena';
-    game.camera.zoom = config.camera.defaultZoom;
+    game.camera.zoom = playZoom(config);
     game.camera.x = Math.max(0, config.terrain.playerSpawnX - config.view.width / (2 * game.camera.zoom));
     game.camera.y = 80;
     game.knockTime = 0;

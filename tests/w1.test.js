@@ -5,7 +5,7 @@ import { generateTerrain } from '../src/terrain/generate.js';
 import { createTank } from '../src/entities/tank.js';
 import { settleTank } from '../src/terrain/settle.js';
 import { applyKnockback, simulateKnockback } from '../src/physics/knockback.js';
-import { createCamera, panCamera, zoomCamera, screenToWorld } from '../src/render/camera.js';
+import { createCamera, panCamera, zoomCamera, screenToWorld, playZoom } from '../src/render/camera.js';
 import { createGame } from '../src/game/game.js';
 import { tanksPerSide } from '../src/game/teams.js';
 
@@ -88,6 +88,8 @@ describe('W1 knockback and camera', () => {
     expect(camera.x).toBeGreaterThan(200);
     zoomCamera(camera, 9, { x: 100, y: 100 }, config);
     expect(camera.zoom).toBe(config.camera.maxZoom);
+    expect(playZoom(config, { width: 844, height: 390 })).toBe(config.camera.phoneDefaultZoom);
+    expect(playZoom(config, { width: 1280, height: 720 })).toBe(config.camera.defaultZoom);
     const world = screenToWorld(0, 0, camera);
     expect(world.x).toBeCloseTo(camera.x, 6);
   });

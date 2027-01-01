@@ -1,8 +1,15 @@
+export function playZoom(config, viewport) {
+  const width = viewport?.width ?? (typeof window !== 'undefined' ? window.innerWidth : 0);
+  const height = viewport?.height ?? (typeof window !== 'undefined' ? window.innerHeight : 0);
+  const phone = height > 0 && height <= config.camera.phoneMaxHeight && width > height;
+  return phone ? config.camera.phoneDefaultZoom : config.camera.defaultZoom;
+}
+
 export function createCamera(config) {
   return {
     x: 0,
     y: 0,
-    zoom: config.camera.defaultZoom,
+    zoom: playZoom(config),
     shakeX: 0,
     shakeY: 0,
     shakeTime: 0,

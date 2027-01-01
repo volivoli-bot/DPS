@@ -188,8 +188,11 @@ export const GAME_CONFIG = {
     returnLerp: 4,
     shellLookAhead: 40,
     minZoom: 0.55,
-    maxZoom: 1.45,
+    maxZoom: 1.7,
     defaultZoom: 0.82,
+    /** Short landscape phones start closer so tanks stay readable. */
+    phoneDefaultZoom: 1.4,
+    phoneMaxHeight: 500,
     wheelZoomStep: 0.08,
     panDragPx: 8,
   },
