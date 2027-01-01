@@ -14,8 +14,10 @@ export function createHud(root) {
     </div>
     <div class="controls">
       <div class="move-pad">
-        <button type="button" data-act="left" class="hold round">◀</button>
-        <button type="button" data-act="right" class="hold round">▶</button>
+        <div class="move-btns">
+          <button type="button" data-act="left" class="hold round">◀</button>
+          <button type="button" data-act="right" class="hold round">▶</button>
+        </div>
         <div class="fuel-wrap">
           <span>FUEL</span>
           <div class="bar"><div class="bar-fill fuel" id="hud-fuel"></div></div>
