@@ -23,7 +23,7 @@ export function drawSky(ctx, config, time = 0) {
   drawRidge(ctx, config.render.duneMid, height * 0.60, 42, 0.018, 1.7);
 }
 
-export function drawTank(ctx, tank, config, active) {
+export function drawTank(ctx, tank, config, active, camera = null) {
   if (!tank.alive) {
     drawGrave(ctx, tank, config);
     return;
@@ -90,7 +90,7 @@ export function drawTank(ctx, tank, config, active) {
     ctx.stroke();
   }
 
-  drawTankHud(ctx, tank, config);
+  drawTankHud(ctx, tank, config, camera);
 }
 
 export function drawHint(ctx, points, config) {
@@ -207,10 +207,15 @@ export function drawDamageNumbers(ctx, numbers) {
   ctx.globalAlpha = 1;
 }
 
-function drawTankHud(ctx, tank, config) {
+function drawTankHud(ctx, tank, config, camera) {
   const w = 54;
   const x = tank.x - w / 2;
-  const y = tank.y - 42 * (config.render.tankScale ?? 2);
+  let y = tank.y - 42 * (config.render.tankScale ?? 2);
+  if (camera) {
+    const zoom = camera.zoom || 1;
+    const minY = camera.y + ((camera.padTop ?? 0) + 58) / zoom;
+    if (y < minY) y = minY;
+  }
   ctx.fillStyle = 'rgba(16,18,32,0.75)';
   roundRect(ctx, x, y, w, 8, 4);
   ctx.fill();
@@ -228,10 +233,10 @@ function drawTankHud(ctx, tank, config) {
     const label = tank.speech.text;
     const width = Math.max(54, label.length * 8);
     ctx.fillStyle = 'rgba(255,244,214,0.95)';
-    roundRect(ctx, tank.x - width / 2, y - 28, width, 20, 8);
+    roundRect(ctx, tank.x - width / 2, y - 50, width, 20, 8);
     ctx.fill();
     ctx.fillStyle = '#1d1b2e';
-    ctx.fillText(label, tank.x, y - 14);
+    ctx.fillText(label, tank.x, y - 36);
     ctx.globalAlpha = 1;
   }
 }
