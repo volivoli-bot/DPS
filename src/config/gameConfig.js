@@ -1,0 +1,252 @@
+/**
+ * Every gameplay, physics, AI, render, and economy tunable lives here.
+ * Change values in this file only — other modules read from GAME_CONFIG.
+ */
+export const GAME_CONFIG = {
+  world: {
+    width: 1280,
+    height: 720,
+  },
+
+  loop: {
+    /** Fixed physics step in seconds. Hint, live shell, and AI all use this. */
+    fixedDt: 1 / 120,
+    maxFrameDt: 0.05,
+  },
+
+  rng: {
+    defaultSeed: 'dps',
+  },
+
+  match: {
+    roundsToWin: 2,
+    maxRounds: 3,
+  },
+
+  turn: {
+    /** Player turn clock in seconds (MOVE + AIM). 0 disables. */
+    timerSeconds: 30,
+    /** After this many completed turns, sudden-death water would rise (M2). */
+    suddenDeathAfterTurns: 20,
+    waterRisePx: 20,
+  },
+
+  tank: {
+    maxHp: 100,
+    width: 46,
+    height: 18,
+    hitRadius: 18,
+    barrelLength: 28,
+    barrelWidth: 5,
+    /** Rest offset: tank center sits this many px above the surface. */
+    groundOffset: 12,
+    moveSpeed: 90,
+    fuelPerTurn: 120,
+    maxSlopeDeg: 50,
+    slopeSampleDx: 4,
+    fallGravity: 980,
+    fallDamageThresholdPx: 48,
+    fallDamagePerPx: 0.35,
+    offMapMargin: 40,
+  },
+
+  aim: {
+    minAngleDeg: 0,
+    maxAngleDeg: 180,
+    defaultPlayerAngleDeg: 52,
+    defaultAiAngleDeg: 128,
+    angleStepDeg: 1,
+    minPower: 10,
+    maxPower: 100,
+    defaultPower: 78,
+    powerStep: 1,
+    /** Pointer drag: pixels of pull that equal 100% power. */
+    dragFullPowerPx: 180,
+  },
+
+  power: {
+    /** Muzzle speed at minPower / maxPower (px/s). */
+    minSpeed: 220,
+    maxSpeed: 900,
+  },
+
+  physics: {
+    gravity: 520,
+    /** Hard cap so a runaway shell cannot loop forever. */
+    maxFlightSeconds: 8,
+    /** Max travel per collision sample. Must stay below thinnest terrain. */
+    maxSubstepPx: 1,
+    /** Ignore the firing tank until the shell has left this radius. */
+    muzzleClearancePx: 22,
+  },
+
+  wind: {
+    /** M2: set max > 0 to enable wind. Physics already applies it. */
+    enabled: true,
+    min: 0,
+    max: 0,
+    /** Horizontal acceleration (px/s²) per wind unit. */
+    accelPerUnit: 18,
+  },
+
+  hint: {
+    /** Fraction of the predicted arc drawn as dots. */
+    arcFraction: 0.25,
+    dotSpacingPx: 10,
+    dotRadius: 2.2,
+    /**
+     * GDD: hint ignores wind on purpose (skill). With M1 wind.max = 0 the
+     * hint still matches the live path exactly. Set false to preview wind.
+     */
+    ignoreWind: true,
+  },
+
+  weapon: {
+    standard: {
+      id: 'standard',
+      craterRadius: 34,
+      maxDamage: 42,
+      /** Damage is maxDamage * (1 - dist/radius) ^ falloffExponent. */
+      falloffExponent: 1,
+      directHitBonusDamage: 8,
+    },
+  },
+
+  explosion: {
+    particleCount: 28,
+    particleSpeed: 220,
+    particleLife: 0.55,
+    shakePx: 10,
+    shakeSeconds: 0.28,
+    scorchRadiusScale: 1.15,
+  },
+
+  terrain: {
+    minSurfaceY: 220,
+    maxSurfaceY: 620,
+    baseHeight: 430,
+    octaves: [
+      { wavelength: 520, amplitude: 90 },
+      { wavelength: 240, amplitude: 48 },
+      { wavelength: 110, amplitude: 22 },
+      { wavelength: 48, amplitude: 10 },
+    ],
+    spawnPadWidth: 70,
+    spawnPadBlend: 36,
+    playerSpawnX: 180,
+    aiSpawnX: 1100,
+    strataBandPx: 18,
+    /** Pixel-sand collapse after a crater so dirt does not float. */
+    collapseColumns: true,
+  },
+
+  camera: {
+    followLerp: 6,
+    returnLerp: 4,
+    shellLookAhead: 40,
+  },
+
+  render: {
+    maxDpr: 2,
+    skyTop: '#1b1f3b',
+    skyBottom: '#f08a5d',
+    terrain: '#c2703d',
+    terrainDark: '#8a4a28',
+    terrainDeep: '#5c3018',
+    terrainHighlight: '#d4894f',
+    player: '#2ec4b6',
+    playerDark: '#1a8a80',
+    enemy: '#e63946',
+    enemyDark: '#9b2430',
+    barrel: '#1d2433',
+    shell: '#ffe8a3',
+    hint: 'rgba(255, 244, 214, 0.9)',
+    hudBg: 'rgba(16, 18, 32, 0.72)',
+    hudText: '#f4efe6',
+    hpBack: '#2a2030',
+    fuel: '#f4d35e',
+    danger: '#e63946',
+    water: 'rgba(40, 90, 160, 0.55)',
+  },
+
+  ai: {
+    difficulty: 'normal',
+    thinkDelaySeconds: 0.55,
+    aimPreviewSeconds: 0.7,
+    angleMinDeg: 95,
+    angleMaxDeg: 175,
+    angleStepDeg: 3,
+    powerMin: 40,
+    powerMax: 100,
+    powerStep: 4,
+    /** Reject a candidate if predicted self-damage exceeds this. */
+    maxSelfDamage: 0,
+    /** Extra keep-out around own tank when scoring impact points. */
+    selfSafeRadiusPx: 52,
+    noise: {
+      easy: { angleDeg: 8, powerPct: 15 },
+      normal: { angleDeg: 4, powerPct: 7 },
+      hard: { angleDeg: 1.5, powerPct: 3 },
+    },
+    moveChance: 0.35,
+    moveFuelFraction: 0.45,
+  },
+
+  waves: {
+    /** Agreed change: plane waves every 3 turns (both sides). M2 implements planes. */
+    everyNTurns: 3,
+    minPlanes: 3,
+    maxPlanes: 5,
+  },
+
+  economy: {
+    coinsPerDamageChunk: 5,
+    coinsPerChunk: 1,
+    directHitBonusCoins: 10,
+    planeKillSmall: 10,
+    planeKillBomber: 25,
+    startingCoins: 0,
+    upgradeMaxLevel: 3,
+    upgrades: {
+      armor: { cost: [20, 35, 55], hpPerLevel: 15 },
+      engine: { cost: [18, 32, 50], fuelPerLevel: 25 },
+      barrel: { cost: [16, 28, 44], hintArcPerLevel: 0.08 },
+      stabilizer: { cost: [16, 28, 44], windResistPerLevel: 0.2 },
+    },
+    weapons: {
+      standard: { cost: 0 },
+      bigShot: { cost: 15, radiusScale: 1.6 },
+      triple: { cost: 20, shots: 3, spreadDeg: 8 },
+      digger: { cost: 12, damageScale: 0.35 },
+      repair: { cost: 18, heal: 25 },
+    },
+  },
+
+  shop: {
+    /** Agreed change: shop opens at the start of each player turn, costs no action. */
+    openAtPlayerTurnStart: true,
+    costsAction: false,
+  },
+
+  input: {
+    keyAngleSpeed: 50,
+    keyPowerSpeed: 40,
+  },
+};
+
+export function cloneConfig(overrides = {}) {
+  return deepMerge(structuredClone(GAME_CONFIG), overrides);
+}
+
+function deepMerge(base, extra) {
+  if (!extra || typeof extra !== 'object') return base;
+  for (const key of Object.keys(extra)) {
+    const value = extra[key];
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      base[key] = deepMerge(base[key] ? { ...base[key] } : {}, value);
+    } else {
+      base[key] = value;
+    }
+  }
+  return base;
+}
