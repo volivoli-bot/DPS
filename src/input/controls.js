@@ -20,9 +20,12 @@ export function createInput(canvas) {
     const src = ev.touches ? ev.touches[0] || ev.changedTouches[0] : ev;
     const cssX = src.clientX - rect.left;
     const cssY = src.clientY - rect.top;
+    const scale = Math.max(rect.width / view.width, rect.height / view.height);
+    const ox = (rect.width - view.width * scale) / 2;
+    const oy = (rect.height - view.height * scale) / 2;
     return {
-      x: (cssX / rect.width) * view.width,
-      y: (cssY / rect.height) * view.height,
+      x: (cssX - ox) / scale,
+      y: (cssY - oy) / scale,
     };
   }
 

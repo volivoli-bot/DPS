@@ -115,10 +115,8 @@ function viewportSize() {
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, config.render.maxDpr);
   const { width: vw, height: vh } = viewportSize();
-  const safeX = 0;
-  const scale = Math.min(vw / config.world.width, vh / config.world.height);
-  const cssW = Math.max(1, Math.floor(config.world.width * scale));
-  const cssH = Math.max(1, Math.floor(config.world.height * scale));
+  const cssW = Math.max(1, vw);
+  const cssH = Math.max(1, vh);
   canvas.style.width = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
   canvas.width = Math.max(1, Math.round(cssW * dpr));
@@ -126,7 +124,6 @@ function resize() {
   view.cssW = cssW;
   view.cssH = cssH;
   view.dpr = dpr;
-  void safeX;
 }
 
 window.addEventListener('resize', resize);
@@ -168,9 +165,10 @@ function showMatchOverlay() {
 }
 
 function render() {
-  const sx = canvas.width / config.world.width;
-  const sy = canvas.height / config.world.height;
-  ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  const scale = Math.max(canvas.width / config.world.width, canvas.height / config.world.height);
+  const ox = (canvas.width - config.world.width * scale) / 2;
+  const oy = (canvas.height - config.world.height * scale) / 2;
+  ctx.setTransform(scale, 0, 0, scale, ox, oy);
   ctx.imageSmoothingEnabled = true;
 
   drawSky(ctx, config, game.clock ?? 0);
