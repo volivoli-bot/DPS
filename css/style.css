@@ -236,7 +236,7 @@ button.sel { outline: 3px solid var(--gold); }
   align-items: center;
   gap: 8px;
 }
-.coach { top: auto; bottom: 108px; }
+.coach { top: auto; bottom: 228px; }
 .ios-tip { bottom: 92px; font-size: 13px; pointer-events: auto; }
 .coach.show, .ios-tip.show { display: flex; }
 .coach button, .ios-tip button { min-height: 40px; min-width: 52px; font-size: 13px; pointer-events: auto; }
@@ -279,5 +279,5 @@ button.sel { outline: 3px solid var(--gold); }
   button.fire { min-width: 72px; }
   .panel { padding: 12px 16px; min-width: min(78vw, 340px); }
   .panel h1 { font-size: 40px; }
-  .coach { top: auto; bottom: 78px; }
+  .coach { top: auto; bottom: 96px; }
 }
