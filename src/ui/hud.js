@@ -37,6 +37,17 @@ export function createHud(root) {
         <button type="button" data-act="fire" class="fire">FIRE</button>
       </div>
     </div>
+    <div class="weapon-bar">
+      <button type="button" id="hud-weapon" class="weapon-btn">BAZOOKA ∞</button>
+      <div class="fuse-row" id="hud-fuse">
+        <button type="button" data-fuse="1">1</button>
+        <button type="button" data-fuse="2">2</button>
+        <button type="button" data-fuse="3" class="sel">3</button>
+        <button type="button" data-fuse="4">4</button>
+        <button type="button" data-fuse="5">5</button>
+      </div>
+    </div>
+    <div class="weapon-menu" id="weapon-menu"></div>
     <div class="overlay" id="overlay">
       <div class="panel">
         <h1 id="overlay-title">DPS</h1>
@@ -70,7 +81,10 @@ export function createHud(root) {
     turn: root.querySelector('#hud-turn'),
     timer: root.querySelector('#hud-timer-text'),
     coins: root.querySelector('#hud-coins-text'),
->>>>>>> c685790 (Add W2 barrels, mines, crates, scenery, and plane waves)
+    weaponBtn: root.querySelector('#hud-weapon'),
+    weaponMenu: root.querySelector('#weapon-menu'),
+    fuseRow: root.querySelector('#hud-fuse'),
+    weaponBar: root.querySelector('.weapon-bar'),
     wind: root.querySelector('#hud-wind'),
     windPips: root.querySelector('#hud-wind-pips'),
     fuel: root.querySelector('#hud-fuel'),
@@ -137,6 +151,21 @@ export function createHud(root) {
     onFullscreen(handler) {
       els.full.addEventListener('click', handler);
     },
+    onWeaponMenu(handler) {
+      els.weaponBtn.addEventListener('click', handler);
+    },
+    onWeaponPick(handler) {
+      els.weaponMenu.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-weapon]');
+        if (btn) handler(btn.dataset.weapon);
+      });
+    },
+    onFuse(handler) {
+      els.fuseRow.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-fuse]');
+        if (btn) handler(Number(btn.dataset.fuse));
+      });
+    },
     showOverlay(title, body, btn, seed) {
       els.overlayTitle.textContent = title;
       els.overlayBody.textContent = body;
@@ -175,6 +204,8 @@ export function createHud(root) {
         || game.machine.state === 'ROUND_END'
         || game.machine.state === 'MATCH_END';
       els.controls.classList.toggle('hidden', overlayUp);
+      els.weaponBar.classList.toggle('hidden', overlayUp);
+      syncWeapons(game, overlayUp);
 
       const playerTurn = game.activeId === 'player'
         && ['MOVE', 'AIM'].includes(game.machine.state);
@@ -241,6 +272,37 @@ function drawHudIcon(canvas, kind) {
     ctx.textAlign = 'center';
     ctx.fillText('$', 9, 12);
   }
+}
+
+function syncWeapons(game, overlayUp) {
+  const menu = document.getElementById('weapon-menu');
+  const btn = document.getElementById('hud-weapon');
+  const fuse = document.getElementById('hud-fuse');
+  if (!menu || !game.ammo) return;
+  const id = game.weaponId?.player ?? 'bazooka';
+  const spec = game.config.weapons.list[id];
+  const count = game.ammo.player[id];
+  btn.textContent = `${spec.name.toUpperCase()} ${Number.isFinite(count) ? count : '∞'}`;
+  fuse.classList.toggle('show', id === 'grenade' && !overlayUp);
+  for (const b of fuse.querySelectorAll('[data-fuse]')) {
+    b.classList.toggle('sel', Number(b.dataset.fuse) === game.fuse);
+  }
+  const open = Boolean(game.weaponMenu) && !overlayUp;
+  menu.classList.toggle('show', open);
+  if (!open) {
+    menu.dataset.sig = '';
+    return;
+  }
+  const sig = `${id}:${JSON.stringify(game.ammo.player)}`;
+  if (menu.dataset.sig === sig) return;
+  menu.dataset.sig = sig;
+  menu.innerHTML = Object.values(game.config.weapons.list).map((weapon) => {
+    const ammo = game.ammo.player[weapon.id];
+    const label = Number.isFinite(ammo) ? ammo : '∞';
+    const disabled = ammo !== Infinity && ammo <= 0 ? 'disabled' : '';
+    const sel = weapon.id === id ? 'sel' : '';
+    return `<button type="button" data-weapon="${weapon.id}" class="${sel}" ${disabled}><b>${weapon.name}</b><span>${label}</span></button>`;
+  }).join('');
 }
 
 function turnLabel(game) {

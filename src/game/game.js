@@ -46,6 +46,20 @@ import {
 import { chooseMove, chooseShot } from '../ai/shooter.js';
 import { aimFromDrag } from '../input/controls.js';
 import { addShake, createCamera, playZoom, updateCamera } from '../render/camera.js';
+import {
+  addAmmo,
+  airstrikeBombs,
+  bounceVelocity,
+  canFire,
+  clampFuse,
+  createAmmo,
+  needsTarget,
+  spendAmmo,
+  splitCluster,
+  terrainNormal,
+  weaponSpec,
+} from './weapons.js';
+import { stepProjectile, windAcceleration } from '../physics/trajectory.js';
 
 export function createGame({ seed, config = GAME_CONFIG, events = createEventBus() }) {
   const machine = createStateMachine(events, States.MENU);
@@ -90,6 +104,12 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     wave: null,
     pickups: { player: [], ai: [] },
     blastQueue: [],
+    ammo: { player: createAmmo(config), ai: createAmmo(config) },
+    weaponId: { player: config.weapons.defaultId, ai: config.weapons.defaultId },
+    fuse: config.weapons.fuseDefault,
+    target: null,
+    shells: [],
+    weaponMenu: false,
 
     activeTank() {
       return game.tanks[game.activeId];
@@ -125,10 +145,28 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       if (machine.is(States.MOVE) && game.activeId === 'player') {
         machine.go(States.AIM);
         game.phaseTime = 0;
-        fireActive();
+        if (!needsTarget(currentWeaponId())) fireActive();
       } else if (machine.is(States.AIM) && game.activeId === 'player') {
         fireActive();
       }
+    },
+
+    selectWeapon(id) {
+      if (!config.weapons.list[id]) return;
+      if (!canFire(game.ammo[game.activeId], id)) return;
+      game.weaponId[game.activeId] = id;
+      game.weaponMenu = false;
+      game.target = null;
+    },
+
+    setFuse(value) {
+      game.fuse = clampFuse(value, config);
+    },
+
+    toggleWeaponMenu() {
+      if (game.activeId !== 'player') return;
+      if (!machine.is(States.MOVE, States.AIM)) return;
+      game.weaponMenu = !game.weaponMenu;
     },
 
     fire() {
@@ -142,7 +180,17 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       }
     },
 
-    handleTaps() {},
+    handleTaps(taps) {
+      if (!taps?.length) return;
+      if (game.activeId !== 'player' || !machine.is(States.MOVE, States.AIM)) return;
+      if (!needsTarget(currentWeaponId())) return;
+      const tap = taps[taps.length - 1];
+      game.target = { x: tap.x, y: tap.y };
+      if (machine.is(States.MOVE)) {
+        machine.go(States.AIM);
+        game.phaseTime = 0;
+      }
+    },
 
     update(dt, input) {
       game.phaseTime += dt;
@@ -271,6 +319,12 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.pickups = { player: [], ai: [] };
     game.blastQueue = [];
     game.waveTurn = -1;
+    game.ammo = { player: createAmmo(config), ai: createAmmo(config) };
+    game.weaponId = { player: config.weapons.defaultId, ai: config.weapons.defaultId };
+    game.fuse = config.weapons.fuseDefault;
+    game.target = null;
+    game.shells = [];
+    game.weaponMenu = false;
   }
 
   function syncSideTanks() {
@@ -408,28 +462,116 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     }
   }
 
+  function currentWeaponId() {
+    return game.weaponId[game.activeId] ?? config.weapons.defaultId;
+  }
+
   function fireActive() {
     if (!machine.is(States.AIM)) return;
     const tank = game.activeTank();
+    const id = currentWeaponId();
+    if (!canFire(game.ammo[game.activeId], id)) return;
+    if (needsTarget(id) && !game.target) return;
     clampAim(tank, config);
+    game.ammo[game.activeId] = spendAmmo(game.ammo[game.activeId], id);
+    game.hint = [];
+    game.aimArrow = null;
+    game.weaponMenu = false;
+    game.camera.mode = 'shell';
+    game.camera.userLock = 0;
+    machine.go(States.FIRING);
+    game.phaseTime = 0;
+
+    if (id === 'teleport') {
+      tank.x = game.target.x;
+      settleTank(tank, game.mask, config, game.waterY);
+      game.projectile = null;
+      game.shells = [];
+      machine.go(States.RESOLVE);
+      game.phaseTime = 0;
+      events.emit('fire', { ownerId: tank.id, weapon: id });
+      return;
+    }
+
+    if (id === 'dynamite') {
+      const x = tank.x + (tank.facing ?? 1) * config.weapons.dynamiteOffset;
+      const y = game.mask.surfaceY(x) - 8;
+      game.projectile = {
+        x, y, vx: 0, vy: 0, age: 0, alive: true, ownerId: tank.id,
+        weaponId: 'dynamite', fuseLeft: config.weapons.dynamiteFuse,
+        path: [{ x, y }], armed: { ready: true },
+      };
+      game.shells = [game.projectile];
+      events.emit('fire', { ownerId: tank.id, weapon: id });
+      return;
+    }
+
+    if (id === 'airstrike') {
+      game.shells = airstrikeBombs(game.target.x, config).map((bomb) => ({
+        ...bomb,
+        ownerId: tank.id,
+      }));
+      game.projectile = game.shells[0];
+      events.emit('fire', { ownerId: tank.id, weapon: id });
+      return;
+    }
+
     game.projectile = spawnProjectile(tank, config);
+    game.projectile.weaponId = id;
+    game.projectile.fuseLeft = id === 'grenade' ? game.fuse : null;
+    game.shells = [game.projectile];
     game.muzzle = {
       x: game.projectile.x,
       y: game.projectile.y,
       life: config.explosion.muzzleSeconds,
     };
-    game.hint = [];
-    game.aimArrow = null;
-    game.camera.mode = 'shell';
-    game.camera.userLock = 0;
-    machine.go(States.FIRING);
-    game.phaseTime = 0;
-    events.emit('fire', { ownerId: tank.id });
+    events.emit('fire', { ownerId: tank.id, weapon: id });
   }
 
   function updateFiring(dt) {
-    const shell = game.projectile;
-    if (!shell) return;
+    if (!game.shells.length && game.projectile) game.shells = [game.projectile];
+    const live = [];
+    for (const shell of game.shells) {
+      if (!shell.alive) continue;
+      const hit = stepWeaponShell(shell, dt);
+      if (hit) {
+        if (shell.weaponId === 'cluster' && !shell.split) {
+          shell.split = true;
+          shell.alive = false;
+          live.push(...splitCluster(hit.x, hit.y, config, game.rng).map((kid) => ({
+            ...kid,
+            ownerId: shell.ownerId,
+          })));
+          detonate(hit, weaponSpec('cluster', config), game.activeTank());
+          flushBlasts();
+          continue;
+        }
+        resolveShellHit(shell, hit);
+      } else if (shell.alive) {
+        live.push(shell);
+      }
+    }
+    game.shells = live;
+    game.projectile = live[0] ?? null;
+    if (!live.length && machine.is(States.FIRING)) {
+      machine.go(States.RESOLVE);
+      game.phaseTime = 0;
+      game.camera.mode = 'arena';
+    }
+  }
+
+  function stepWeaponShell(shell, dt) {
+    if (shell.weaponId === 'dynamite') {
+      shell.fuseLeft -= dt;
+      shell.age += dt;
+      if (shell.fuseLeft <= 0) {
+        shell.alive = false;
+        return { type: 'terrain', x: shell.x, y: shell.y };
+      }
+      return null;
+    }
+    if (shell.weaponId === 'grenade') return stepGrenade(shell, dt);
+
     const collision = createWorldCollision({
       mask: game.mask,
       tanks: game.units,
@@ -439,8 +581,81 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       objects: game.objects,
       planes: game.wave?.planes ?? [],
     });
-    const hit = stepLiveProjectile(shell, dt, game.wind, collision, config);
-    if (hit) resolveImpact(hit);
+    const wind = weaponSpec(shell.weaponId === 'clusterling' ? 'cluster' : shell.weaponId, config).wind
+      ? game.wind
+      : 0;
+    return stepLiveProjectile(shell, dt, wind, collision, config);
+  }
+
+  function stepGrenade(shell, dt) {
+    shell.fuseLeft -= dt;
+    const env = {
+      gravity: config.physics.gravity,
+      windAccel: windAcceleration(game.wind, config),
+    };
+    const steps = Math.max(1, Math.ceil((Math.hypot(shell.vx, shell.vy) * dt) / config.physics.maxSubstepPx));
+    const sub = dt / steps;
+    for (let i = 0; i < steps; i += 1) {
+      const prev = { x: shell.x, y: shell.y };
+      const next = stepProjectile(shell, sub, env);
+      shell.x = next.x;
+      shell.y = next.y;
+      shell.vx = next.vx;
+      shell.vy = next.vy;
+      shell.age = next.age;
+      shell.path.push({ x: shell.x, y: shell.y });
+      if (shell.y >= game.waterY) {
+        shell.alive = false;
+        return { type: 'water', x: shell.x, y: shell.y };
+      }
+      if (game.mask.isSolidAt(shell.x, shell.y)) {
+        const n = terrainNormal(game.mask, shell.x, shell.y);
+        const bounced = bounceVelocity(shell.vx, shell.vy, n.nx, n.ny, config.weapons.grenadeRestitution, config.weapons.grenadeFriction);
+        shell.vx = bounced.vx;
+        shell.vy = bounced.vy;
+        shell.x = prev.x;
+        shell.y = prev.y;
+      }
+      for (const tank of game.units) {
+        if (!tank.alive) continue;
+        if (Math.hypot(tank.x - shell.x, tank.y - shell.y) <= config.tank.hitRadius + 4) {
+          shell.alive = false;
+          return { type: 'tank', tankId: tank.id, x: shell.x, y: shell.y };
+        }
+      }
+    }
+    if (shell.fuseLeft <= 0) {
+      shell.alive = false;
+      return { type: 'terrain', x: shell.x, y: shell.y };
+    }
+    if (shell.age >= config.physics.maxFlightSeconds + game.fuse) {
+      shell.alive = false;
+      return { type: 'timeout', x: shell.x, y: shell.y };
+    }
+    return null;
+  }
+
+  function resolveShellHit(shell, hit) {
+    const spec = shell.weaponId === 'clusterling'
+      ? config.weapons.list.cluster.child
+      : weaponSpec(shell.weaponId ?? 'bazooka', config);
+    const shooter = game.activeTank();
+    if (hit.type === 'plane') {
+      awardPlaneHit(hit);
+      return;
+    }
+    if (hit.type === 'object') {
+      const obj = game.objects.find((item) => item.id === hit.objectId);
+      if (obj?.kind === 'barrel' || obj?.kind === 'mine') {
+        queueBlast(hit.x, hit.y, obj.kind === 'barrel' ? config.objects.barrelWeapon : config.objects.mineWeapon, obj);
+      } else if (obj) {
+        destroyObject(obj);
+        detonate(hit, spec, shooter);
+      }
+    } else if (hit.type === 'terrain' || hit.type === 'tank' || hit.type === 'water') {
+      detonate(hit, spec, shooter);
+    }
+    flushBlasts();
   }
 
   function collisionConfig() {
@@ -599,6 +814,10 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       game.hint = [];
       return;
     }
+    if (needsTarget(currentWeaponId()) || currentWeaponId() === 'dynamite') {
+      game.hint = [];
+      return;
+    }
     const tank = game.activeTank();
     const origin = muzzlePosition(tank, tank.angleDeg, config);
     const collision = createWorldCollision({
@@ -715,7 +934,10 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         if (!tank) continue;
         const result = applyCratePickup(event.crate, tank, game.wallets[tank.side], config);
         game.wallets[tank.side] = result.wallet;
-        if (result.kind === 'weapon') game.pickups[tank.side].push(result.weapon);
+        if (result.kind === 'weapon') {
+          game.pickups[tank.side].push(result.weapon);
+          game.ammo[tank.side] = addAmmo(game.ammo[tank.side], result.weapon, 1);
+        }
         const label = result.kind === 'health' ? `+${result.amount}` : result.kind === 'coin' ? `+${result.amount}c` : 'WEAPON';
         game.damageNumbers.push({
           x: tank.x,

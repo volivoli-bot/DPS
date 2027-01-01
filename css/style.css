@@ -160,7 +160,45 @@ html, body {
 .bar-fill.fuel, .bar-fill.power { background: var(--gold); }
 
 .aim-panel { min-width: min(340px, 52vw); }
-.controls.hidden { display: none; }
+.controls.hidden, .weapon-bar.hidden { display: none; }
+.weapon-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(214px + var(--safe-b));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.weapon-btn, .fuse-row button, .weapon-menu button {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+}
+.weapon-btn { min-width: 132px; background: #f4d35e; }
+.fuse-row { display: none; gap: 4px; }
+.fuse-row.show { display: flex; }
+.weapon-menu {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(264px + var(--safe-b));
+  transform: translateX(-50%);
+  grid-template-columns: repeat(3, minmax(92px, 1fr));
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 2px solid rgba(244, 211, 94, 0.55);
+  border-radius: 14px;
+  pointer-events: auto;
+  z-index: 5;
+}
+.weapon-menu.show { display: grid; }
+.weapon-menu button { display: flex; flex-direction: column; gap: 2px; }
+.weapon-menu span { font-size: 12px; color: #5c4a22; }
 .aim-row {
   display: flex;
   align-items: center;

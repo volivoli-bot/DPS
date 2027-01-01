@@ -20,6 +20,8 @@ Watch the enemy turn, then repeat. Wind shifts each turn. A round ends when a si
 
 **Objects.** Oil barrels explode when hit and can chain. Mines arm after 2 seconds, tick when a tank comes close, then blow. Crates parachute in with health, coins, or a weapon pickup. Trees, rocks, signs, and wrecked cars block shots until they break. Every 3 turns a plane wave crosses the sky; shooting a plane awards coins, and bombers can carpet-bomb a strip.
 
+**Weapons.** Open the weapon button for Bazooka, Grenade, Cluster, Air strike, Dynamite, and Teleport. Bazooka ammo is unlimited. Grenade fuse is 1–5 seconds. Air strike and Teleport need a tap on the map, then FIRE. Weapon crates add ammo.
+
 Keyboard, mouse, and touch are all supported.
 
 ## Tunables

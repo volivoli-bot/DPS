@@ -92,6 +92,10 @@ hud.onCoach(() => {
   }
 });
 
+hud.onWeaponMenu(() => game.toggleWeaponMenu());
+hud.onWeaponPick((id) => game.selectWeapon(id));
+hud.onFuse((value) => game.setFuse(value));
+
 hud.onFullscreen(() => {
   const root = document.documentElement;
   if (!document.fullscreenElement) root.requestFullscreen?.();
@@ -249,7 +253,14 @@ function render() {
       drawHint(ctx, game.hint, config);
     }
     if (game.aimArrow && game.tanks) drawAimArrow(ctx, game.tanks.player, game.aimArrow, config);
-    drawShell(ctx, game.projectile, config);
+    for (const shell of game.shells ?? []) drawShell(ctx, shell, config);
+    if (game.target) {
+      ctx.strokeStyle = '#fff4d6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(game.target.x, game.target.y, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     drawMuzzle(ctx, game.muzzle, config);
     drawFx(ctx, game.fx, config);
     drawParticles(ctx, game.particles, config);

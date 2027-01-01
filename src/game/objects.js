@@ -34,10 +34,12 @@ export function spawnMapObjects(rng, mask, config, waterY, tanks = []) {
 export function dropCrate(rng, mask, config, waterY, objects) {
   const x = rng.range(config.terrain.waterMargin + 50, config.world.width - config.terrain.waterMargin - 50);
   const kind = rng.pick(CRATE_KINDS);
+  const weaponId = kind === 'weapon' ? rng.pick(['grenade', 'cluster', 'airstrike', 'dynamite', 'teleport']) : null;
   const crate = {
     id: `crate-${objects.length}-${Math.round(x)}`,
     kind: 'crate',
     crateKind: kind,
+    weaponId,
     x,
     y: 36,
     vx: 0,
@@ -85,7 +87,7 @@ export function applyCratePickup(crate, tank, wallet, config) {
     const next = { ...wallet, coins: wallet.coins + config.objects.coinCrateAmount };
     return { kind: 'coin', amount: config.objects.coinCrateAmount, wallet: next };
   }
-  return { kind: 'weapon', amount: 1, wallet, weapon: 'bigShot' };
+  return { kind: 'weapon', amount: 1, wallet, weapon: crate.weaponId ?? 'grenade' };
 }
 
 export function hitRadius(obj) {
