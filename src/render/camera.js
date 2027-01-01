@@ -45,6 +45,7 @@ export function updateCamera(camera, dt, focus, config) {
   }
 
   clampCamera(camera, config);
+  if (focus && camera.userLock <= 0) keepFocusVisible(camera, focus, config);
 
   if (camera.shakeTime > 0) {
     camera.shakeTime -= dt;
@@ -78,6 +79,21 @@ export function zoomCamera(camera, nextZoom, anchor, config) {
   }
   camera.userLock = 2.4;
   clampCamera(camera, config);
+}
+
+function keepFocusVisible(camera, focus, config) {
+  const zoom = camera.zoom || config.camera.defaultZoom;
+  const margin = 36;
+  const top = (camera.padTop ?? 0) + margin;
+  const bottom = config.view.height - (camera.padBottom ?? 0) - margin;
+  const screenY = (focus.y - camera.y) * zoom;
+  if (screenY > bottom) camera.y = focus.y - bottom / zoom;
+  else if (screenY < top) camera.y = focus.y - top / zoom;
+  const screenX = (focus.x - camera.x) * zoom;
+  const left = margin;
+  const right = config.view.width - margin;
+  if (screenX < left) camera.x = focus.x - left / zoom;
+  else if (screenX > right) camera.x = focus.x - right / zoom;
 }
 
 export function clampCamera(camera, config) {

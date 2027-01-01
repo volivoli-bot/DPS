@@ -99,6 +99,10 @@ describe('W1 knockback and camera', () => {
     expect(screenY).toBeGreaterThan(48);
     expect(screenY).toBeLessThan(config.view.height - 140);
     expect(screenY).toBeCloseTo(visibleCenterY(framed, config), 0);
+    framed.y = 400;
+    updateCamera(framed, 0.016, { x: 640, y: 400 }, config);
+    const lifted = (400 - framed.y) * framed.zoom;
+    expect(lifted).toBeLessThan(config.view.height - 140);
     const world = screenToWorld(0, 0, camera);
     expect(world.x).toBeCloseTo(camera.x, 6);
   });
