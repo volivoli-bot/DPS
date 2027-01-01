@@ -36,7 +36,11 @@ if (!new URLSearchParams(window.location.search).get('seed')) {
 let game = createGame({ seed, config });
 const terrainView = createTerrainView(config);
 let confirmQueued = false;
-const coachSteps = ['Move ◀▶', 'Aim with ANGLE − / +', 'Set POWER − / +, then FIRE'];
+const coachSteps = [
+  { text: 'Move ◀▶', anchor: 'move' },
+  { text: 'Aim with ANGLE − / +', anchor: 'aim' },
+  { text: 'Set POWER − / +, then FIRE', anchor: 'fire' },
+];
 let coachIndex = Number(localStorage.getItem('dps-coach') ?? '0');
 
 input.attach(() => view);
@@ -74,7 +78,7 @@ hud.onCoach(() => {
     localStorage.setItem('dps-coach', 'done');
     hud.hideCoach();
   } else {
-    hud.showCoach(coachSteps[coachIndex]);
+    hud.showCoach(coachSteps[coachIndex].text, coachSteps[coachIndex].anchor);
   }
 });
 
@@ -95,7 +99,7 @@ maybeIosTip();
 function maybeCoach() {
   if (localStorage.getItem('dps-coach') === 'done') return;
   coachIndex = 0;
-  hud.showCoach(coachSteps[0]);
+  hud.showCoach(coachSteps[0].text, coachSteps[0].anchor);
 }
 
 function maybeIosTip() {
@@ -141,6 +145,7 @@ function update(dt) {
   }
   game.handleTaps(input.consumeTaps());
   game.update(dt, input);
+  syncCoach();
 
   if (game.machine.state === States.ROUND_END) {
     const win = game.roundWinner === 'player';
@@ -152,6 +157,24 @@ function update(dt) {
     );
   }
   if (game.machine.state === States.MATCH_END) showMatchOverlay();
+}
+
+function syncCoach() {
+  if (localStorage.getItem('dps-coach') === 'done') {
+    hud.hideCoach();
+    return;
+  }
+  const playerTurn = game.activeId === 'player'
+    && (game.machine.state === States.MOVE || game.machine.state === States.AIM);
+  const overlayUp = game.machine.state === States.MENU
+    || game.machine.state === States.ROUND_END
+    || game.machine.state === States.MATCH_END;
+  if (!playerTurn || overlayUp) {
+    hud.hideCoach();
+    return;
+  }
+  const step = coachSteps[coachIndex] ?? coachSteps[0];
+  hud.showCoach(step.text, step.anchor);
 }
 
 function showMatchOverlay() {

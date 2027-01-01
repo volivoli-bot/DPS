@@ -31,10 +31,11 @@ export function drawTank(ctx, tank, config, active) {
   const w = config.tank.width + 10;
   const h = config.tank.height + 6;
   const face = tank.facing ?? (tank.id === 'player' ? 1 : -1);
+  const scale = config.render.tankScale ?? 2;
 
   ctx.save();
   ctx.translate(tank.x, tank.y);
-  ctx.scale(face, 1);
+  ctx.scale(face * scale, scale);
 
   ctx.fillStyle = config.render.tread;
   roundRect(ctx, -w / 2, h / 2 - 8, w, 12, 5);
@@ -52,8 +53,8 @@ export function drawTank(ctx, tank, config, active) {
   ctx.fillStyle = body;
   roundRect(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h - 6, 6);
   ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = config.render.outline;
+  ctx.lineWidth = 3.5;
   ctx.stroke();
   ctx.fillStyle = light;
   roundRect(ctx, -w / 2 + 6, -h / 2 + 4, w - 16, 5, 3);
@@ -69,8 +70,9 @@ export function drawTank(ctx, tank, config, active) {
 
   const rad = (tank.angleDeg * Math.PI) / 180;
   ctx.save();
-  ctx.translate(tank.x, tank.y - 4);
+  ctx.translate(tank.x, tank.y - 4 * scale);
   ctx.rotate(-rad);
+  ctx.scale(scale, scale);
   ctx.fillStyle = config.render.barrel;
   roundRect(ctx, 0, -4, config.tank.barrelLength + 6, 8, 3);
   ctx.fill();
@@ -81,7 +83,7 @@ export function drawTank(ctx, tank, config, active) {
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(tank.x, tank.y + h * 0.55, w * 0.55, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(tank.x, tank.y + h * 0.55 * scale, w * 0.55 * scale, 5 * scale, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -205,7 +207,7 @@ export function drawDamageNumbers(ctx, numbers) {
 function drawTankHud(ctx, tank, config) {
   const w = 54;
   const x = tank.x - w / 2;
-  const y = tank.y - 42;
+  const y = tank.y - 42 * (config.render.tankScale ?? 2);
   ctx.fillStyle = 'rgba(16,18,32,0.75)';
   roundRect(ctx, x, y, w, 8, 4);
   ctx.fill();

@@ -39,7 +39,7 @@ export const GAME_CONFIG = {
     barrelLength: 28,
     barrelWidth: 5,
     /** Rest offset: tank center sits this many px above the surface. */
-    groundOffset: 12,
+    groundOffset: 24,
     moveSpeed: 90,
     fuelPerTurn: 120,
     maxSlopeDeg: 50,
@@ -155,7 +155,8 @@ export const GAME_CONFIG = {
   render: {
     maxDpr: 3,
     outline: '#1d1b2e',
-    outlineWidth: 3,
+    outlineWidth: 4,
+    tankScale: 2,
     skyTop: '#2a1d4a',
     skyMid: '#c4513a',
     skyBottom: '#f0a15a',

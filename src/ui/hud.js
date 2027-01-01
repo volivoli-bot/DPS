@@ -6,8 +6,8 @@ export function createHud(root) {
         <span>◀</span><b>WIND</b><span>▶</span><i id="hud-wind-pips"></i>
       </div>
       <div class="turn-banner" id="hud-turn">YOUR TURN</div>
-      <div class="stat" id="hud-round">ROUND 1</div>
-      <div class="stat" id="hud-timer">30</div>
+      <div class="stat" id="hud-round"><canvas class="hud-icon" id="icon-trophy" width="18" height="18"></canvas><span id="hud-round-text">R1 0-0</span></div>
+      <div class="stat" id="hud-timer"><canvas class="hud-icon" id="icon-clock" width="18" height="18"></canvas><span id="hud-timer-text">30</span></div>
       <button type="button" class="icon-btn" id="hud-full" title="Fullscreen">⛶</button>
     </div>
     <div class="controls">
@@ -60,10 +60,13 @@ export function createHud(root) {
     <div class="rotate" id="rotate">Rotate your phone</div>
   `;
 
+  drawHudIcon(root.querySelector('#icon-trophy'), 'trophy');
+  drawHudIcon(root.querySelector('#icon-clock'), 'clock');
+
   const els = {
-    round: root.querySelector('#hud-round'),
+    round: root.querySelector('#hud-round-text'),
     turn: root.querySelector('#hud-turn'),
-    timer: root.querySelector('#hud-timer'),
+    timer: root.querySelector('#hud-timer-text'),
     wind: root.querySelector('#hud-wind'),
     windPips: root.querySelector('#hud-wind-pips'),
     fuel: root.querySelector('#hud-fuel'),
@@ -141,9 +144,10 @@ export function createHud(root) {
     hideOverlay() {
       els.overlay.classList.remove('show');
     },
-    showCoach(text) {
+    showCoach(text, anchor = 'move') {
       els.coachText.textContent = text;
-      els.coach.classList.add('show');
+      els.coach.classList.remove('anchor-move', 'anchor-aim', 'anchor-fire');
+      els.coach.classList.add('show', `anchor-${anchor}`);
     },
     hideCoach() {
       els.coach.classList.remove('show');
@@ -187,6 +191,51 @@ export function createHud(root) {
       els.power.style.width = `${active.power}%`;
     },
   };
+}
+
+function drawHudIcon(canvas, kind) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 18, 18);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#1d1b2e';
+  ctx.fillStyle = '#f4d35e';
+  if (kind === 'trophy') {
+    ctx.beginPath();
+    ctx.moveTo(5, 3);
+    ctx.lineTo(13, 3);
+    ctx.lineTo(12, 9);
+    ctx.quadraticCurveTo(9, 12, 6, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(8, 11, 2, 3);
+    ctx.fillRect(6, 14, 6, 2);
+    ctx.beginPath();
+    ctx.arc(4.5, 6, 2.2, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.arc(13.5, 6, 2.2, Math.PI * 1.5, Math.PI * 0.5);
+    ctx.stroke();
+  } else if (kind === 'clock') {
+    ctx.beginPath();
+    ctx.arc(9, 9, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(9, 9);
+    ctx.lineTo(9, 5);
+    ctx.moveTo(9, 9);
+    ctx.lineTo(12, 10);
+    ctx.stroke();
+  } else if (kind === 'coin') {
+    ctx.beginPath();
+    ctx.arc(9, 9, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1d1b2e';
+    ctx.font = '700 9px Trebuchet MS, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('$', 9, 12);
+  }
 }
 
 function turnLabel(game) {
