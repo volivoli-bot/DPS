@@ -192,8 +192,8 @@ function updateCameraPads() {
   const controlsTop = controlsRect ? controlsRect.top - canvasRect.top : canvasRect.height;
   const padTop = (hudBottom - oy) / scale;
   const padBottom = config.view.height - (controlsTop - oy) / scale;
-  game.camera.padTop = Math.max(0, padTop);
-  game.camera.padBottom = Math.max(0, padBottom);
+  game.camera.padTop = Math.max(0, padTop + 8);
+  game.camera.padBottom = Math.max(0, padBottom + 18);
 }
 
 function syncCoach() {

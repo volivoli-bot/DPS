@@ -34,17 +34,17 @@ export function createHud(root) {
           <button type="button" data-act="power-down" class="hold">−</button>
           <button type="button" data-act="power-up" class="hold">+</button>
         </div>
+        <div class="weapon-slot">
+          <button type="button" id="hud-weapon" class="weapon-btn">BAZOOKA ∞</button>
+          <div class="fuse-row" id="hud-fuse">
+            <button type="button" data-fuse="1">1</button>
+            <button type="button" data-fuse="2">2</button>
+            <button type="button" data-fuse="3" class="sel">3</button>
+            <button type="button" data-fuse="4">4</button>
+            <button type="button" data-fuse="5">5</button>
+          </div>
+        </div>
         <button type="button" data-act="fire" class="fire">FIRE</button>
-      </div>
-    </div>
-    <div class="weapon-bar">
-      <button type="button" id="hud-weapon" class="weapon-btn">BAZOOKA ∞</button>
-      <div class="fuse-row" id="hud-fuse">
-        <button type="button" data-fuse="1">1</button>
-        <button type="button" data-fuse="2">2</button>
-        <button type="button" data-fuse="3" class="sel">3</button>
-        <button type="button" data-fuse="4">4</button>
-        <button type="button" data-fuse="5">5</button>
       </div>
     </div>
     <div class="weapon-menu" id="weapon-menu"></div>
@@ -84,7 +84,7 @@ export function createHud(root) {
     weaponBtn: root.querySelector('#hud-weapon'),
     weaponMenu: root.querySelector('#weapon-menu'),
     fuseRow: root.querySelector('#hud-fuse'),
-    weaponBar: root.querySelector('.weapon-bar'),
+    weaponBar: root.querySelector('.weapon-slot'),
     wind: root.querySelector('#hud-wind'),
     windPips: root.querySelector('#hud-wind-pips'),
     fuel: root.querySelector('#hud-fuel'),
@@ -204,7 +204,7 @@ export function createHud(root) {
         || game.machine.state === 'ROUND_END'
         || game.machine.state === 'MATCH_END';
       els.controls.classList.toggle('hidden', overlayUp);
-      els.weaponBar.classList.toggle('hidden', overlayUp);
+      if (els.weaponBar) els.weaponBar.classList.toggle('hidden', overlayUp);
       syncWeapons(game, overlayUp);
 
       const playerTurn = game.activeId === 'player'
