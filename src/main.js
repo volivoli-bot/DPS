@@ -156,6 +156,7 @@ function update(dt) {
     hud.held.delete('fire');
   }
   game.handleTaps(input.consumeTaps());
+  updateCameraPads();
   game.update(dt, input);
   syncCoach();
 
@@ -169,6 +170,24 @@ function update(dt) {
     );
   }
   if (game.machine.state === States.MATCH_END) showMatchOverlay();
+}
+
+function updateCameraPads() {
+  if (!game.camera) return;
+  const canvasRect = canvas.getBoundingClientRect();
+  const scale = Math.max(canvasRect.width / config.view.width, canvasRect.height / config.view.height);
+  const oy = (canvasRect.height - config.view.height * scale) / 2;
+  const hud = document.querySelector('.hud-top')?.getBoundingClientRect();
+  const controls = document.querySelector('.controls');
+  const controlsRect = controls && !controls.classList.contains('hidden')
+    ? controls.getBoundingClientRect()
+    : null;
+  const hudBottom = hud ? hud.bottom - canvasRect.top : 0;
+  const controlsTop = controlsRect ? controlsRect.top - canvasRect.top : canvasRect.height;
+  const padTop = (hudBottom - oy) / scale;
+  const padBottom = config.view.height - (controlsTop - oy) / scale;
+  game.camera.padTop = Math.max(0, padTop);
+  game.camera.padBottom = Math.max(0, padBottom);
 }
 
 function syncCoach() {

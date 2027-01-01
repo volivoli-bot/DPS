@@ -18,6 +18,18 @@ export function createCamera(config) {
   };
 }
 
+export function setCameraPads(camera, padTop, padBottom) {
+  camera.padTop = Math.max(0, padTop);
+  camera.padBottom = Math.max(0, padBottom);
+}
+
+export function visibleCenterY(camera, config) {
+  const top = camera.padTop ?? 0;
+  const bottom = camera.padBottom ?? 0;
+  const span = Math.max(80, config.view.height - top - bottom);
+  return top + span / 2;
+}
+
 export function updateCamera(camera, dt, focus, config) {
   const view = config.view;
   if (camera.userLock > 0) {
@@ -25,7 +37,7 @@ export function updateCamera(camera, dt, focus, config) {
   } else {
     const zoom = camera.zoom || config.camera.defaultZoom;
     const targetX = focus ? focus.x - view.width / (2 * zoom) : camera.x;
-    const targetY = focus ? focus.y - view.height / (2 * zoom) : camera.y;
+    const targetY = focus ? focus.y - visibleCenterY(camera, config) / zoom : camera.y;
     const lerp = camera.mode === 'shell' ? config.camera.followLerp : config.camera.returnLerp;
     const t = 1 - Math.exp(-lerp * dt);
     camera.x += (targetX - camera.x) * t;

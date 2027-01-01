@@ -5,7 +5,7 @@ import { generateTerrain } from '../src/terrain/generate.js';
 import { createTank } from '../src/entities/tank.js';
 import { settleTank } from '../src/terrain/settle.js';
 import { applyKnockback, simulateKnockback } from '../src/physics/knockback.js';
-import { createCamera, panCamera, zoomCamera, screenToWorld, playZoom } from '../src/render/camera.js';
+import { createCamera, panCamera, zoomCamera, screenToWorld, playZoom, setCameraPads, updateCamera, visibleCenterY } from '../src/render/camera.js';
 import { createGame } from '../src/game/game.js';
 import { tanksPerSide } from '../src/game/teams.js';
 
@@ -90,6 +90,15 @@ describe('W1 knockback and camera', () => {
     expect(camera.zoom).toBe(config.camera.maxZoom);
     expect(playZoom(config, { width: 844, height: 390 })).toBe(config.camera.phoneDefaultZoom);
     expect(playZoom(config, { width: 1280, height: 720 })).toBe(config.camera.defaultZoom);
+    expect(config.camera.defaultZoom).toBeGreaterThan(1);
+    const framed = createCamera(config);
+    framed.zoom = 1;
+    setCameraPads(framed, 48, 140);
+    for (let i = 0; i < 40; i += 1) updateCamera(framed, 0.05, { x: 640, y: 400 }, config);
+    const screenY = (400 - framed.y) * framed.zoom;
+    expect(screenY).toBeGreaterThan(48);
+    expect(screenY).toBeLessThan(config.view.height - 140);
+    expect(screenY).toBeCloseTo(visibleCenterY(framed, config), 0);
     const world = screenToWorld(0, 0, camera);
     expect(world.x).toBeCloseTo(camera.x, 6);
   });
