@@ -163,7 +163,10 @@ function update(dt) {
   }
   game.handleTaps(input.consumeTaps());
   updateCameraPads();
+  const beforeX = game.tanks?.player?.x;
+  const beforeFuel = game.tanks?.player?.fuel;
   game.update(dt, input);
+  maybeDismissCoach(beforeX, beforeFuel);
   syncCoach();
 
   if (game.machine.state === States.ROUND_END) {
@@ -194,6 +197,17 @@ function updateCameraPads() {
   const padBottom = config.view.height - (controlsTop - oy) / scale;
   game.camera.padTop = Math.max(0, padTop + 8);
   game.camera.padBottom = Math.max(0, padBottom + 18);
+}
+
+function maybeDismissCoach(beforeX, beforeFuel) {
+  if (localStorage.getItem('dps-coach') === 'done') return;
+  const tank = game.tanks?.player;
+  const moved = tank && beforeX != null && (tank.x !== beforeX || tank.fuel < beforeFuel);
+  const shot = game.machine.state === States.FIRING || game.machine.state === States.RESOLVE;
+  if (moved || shot) {
+    localStorage.setItem('dps-coach', 'done');
+    hud.hideCoach();
+  }
 }
 
 function syncCoach() {
@@ -246,7 +260,7 @@ function render() {
       const showActive = !game.machine.is(States.MENU, States.ROUND_END, States.MATCH_END);
       const active = game.activeTank();
       for (const tank of game.units) {
-        drawTank(ctx, tank, config, showActive && tank === active);
+        drawTank(ctx, tank, config, showActive && tank === active, game.camera);
       }
     }
     if (game.machine.state === States.AIM || game.machine.state === States.MOVE) {

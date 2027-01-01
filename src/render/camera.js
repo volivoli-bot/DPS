@@ -84,7 +84,8 @@ export function zoomCamera(camera, nextZoom, anchor, config) {
 function keepFocusVisible(camera, focus, config) {
   const zoom = camera.zoom || config.camera.defaultZoom;
   const margin = 36;
-  const top = (camera.padTop ?? 0) + margin;
+  const labelLift = 118 * zoom;
+  const top = (camera.padTop ?? 0) + margin + labelLift;
   const bottom = config.view.height - (camera.padBottom ?? 0) - margin;
   const screenY = (focus.y - camera.y) * zoom;
   if (screenY > bottom) camera.y = focus.y - bottom / zoom;
