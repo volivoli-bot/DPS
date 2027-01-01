@@ -11,7 +11,7 @@ export function spawnXs(side, count, config) {
   const dir = side === 'player' ? -1 : 1;
   const xs = [];
   for (let i = 0; i < count; i += 1) {
-    xs.push(origin + dir * i * 54);
+    xs.push(origin + dir * i * 92);
   }
   return xs;
 }

@@ -6,6 +6,7 @@ export function createHud(root) {
         <span>◀</span><b>WIND</b><span>▶</span><i id="hud-wind-pips"></i>
       </div>
       <div class="turn-banner" id="hud-turn">YOUR TURN</div>
+      <div class="team-hp" id="team-hp"><i id="team-player"></i><i id="team-ai"></i></div>
       <div class="stat" id="hud-round"><canvas class="hud-icon" id="icon-trophy" width="18" height="18"></canvas><span id="hud-round-text">R1 0-0</span></div>
       <div class="stat" id="hud-coins"><canvas class="hud-icon" id="icon-coin" width="18" height="18"></canvas><span id="hud-coins-text">0c</span></div>
       <div class="stat" id="hud-timer"><canvas class="hud-icon" id="icon-clock" width="18" height="18"></canvas><span id="hud-timer-text">45</span></div>
@@ -190,6 +191,15 @@ export function createHud(root) {
     },
     sync(game) {
       els.round.textContent = `R${game.round} ${game.score.player}-${game.score.ai}`;
+      const playerHp = game.units ? game.units.filter((t) => t.side === 'player').reduce((s, t) => s + Math.max(0, t.hp), 0) : 0;
+      const aiHp = game.units ? game.units.filter((t) => t.side === 'ai').reduce((s, t) => s + Math.max(0, t.hp), 0) : 0;
+      const maxTeam = Math.max(1, (game.config.match.tanksPerSide ?? 1) * game.config.tank.maxHp);
+      const playerBar = document.getElementById('team-player');
+      const aiBar = document.getElementById('team-ai');
+      if (playerBar && aiBar) {
+        playerBar.style.width = `${(playerHp / maxTeam) * 50}%`;
+        aiBar.style.width = `${(aiHp / maxTeam) * 50}%`;
+      }
       els.coins.textContent = `${game.wallets?.player?.coins ?? 0}c`;
       els.turn.textContent = turnLabel(game);
       els.timer.textContent = game.timerLeft > 0 ? String(Math.ceil(game.timerLeft)) : '—';

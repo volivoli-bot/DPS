@@ -96,6 +96,18 @@ html, body {
   font-size: 13px;
 }
 .stat { display: flex; align-items: center; gap: 6px; }
+.team-hp {
+  display: flex;
+  width: 120px;
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #2a2030;
+  border: 2px solid rgba(255,255,255,0.14);
+}
+.team-hp i { display: block; height: 100%; }
+#team-player { background: #2ec4b6; }
+#team-ai { background: #e63946; margin-left: auto; }
 .hud-icon { width: 18px; height: 18px; display: block; }
 
 .wind-gauge {

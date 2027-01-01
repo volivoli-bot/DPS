@@ -24,7 +24,10 @@ export function drawSky(ctx, config, time = 0) {
 }
 
 export function drawTank(ctx, tank, config, active) {
-  if (!tank.alive) return;
+  if (!tank.alive) {
+    drawGrave(ctx, tank, config);
+    return;
+  }
   const body = tank.side === 'player' ? config.render.player : config.render.enemy;
   const dark = tank.side === 'player' ? config.render.playerDark : config.render.enemyDark;
   const light = tank.side === 'player' ? config.render.playerLight : config.render.enemyLight;
@@ -217,7 +220,43 @@ function drawTankHud(ctx, tank, config) {
   ctx.font = '700 11px Trebuchet MS, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f4efe6';
-  ctx.fillText(`${tank.side === 'player' ? 'YOU' : 'FOE'} ${Math.round(tank.hp)}`, tank.x, y - 4);
+  ctx.fillText(`${tank.name ?? (tank.side === 'player' ? 'YOU' : 'FOE')} ${Math.round(tank.hp)}`, tank.x, y - 4);
+  if (tank.speech) {
+    const alpha = Math.max(0, tank.speech.life / tank.speech.maxLife);
+    ctx.globalAlpha = alpha;
+    ctx.font = '700 13px Trebuchet MS, sans-serif';
+    const label = tank.speech.text;
+    const width = Math.max(54, label.length * 8);
+    ctx.fillStyle = 'rgba(255,244,214,0.95)';
+    roundRect(ctx, tank.x - width / 2, y - 28, width, 20, 8);
+    ctx.fill();
+    ctx.fillStyle = '#1d1b2e';
+    ctx.fillText(label, tank.x, y - 14);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawGrave(ctx, tank, config) {
+  const x = tank.x;
+  const y = tank.y + 10;
+  ctx.fillStyle = '#8d93a3';
+  ctx.beginPath();
+  ctx.moveTo(x - 12, y);
+  ctx.lineTo(x - 12, y - 22);
+  ctx.quadraticCurveTo(x, y - 34, x + 12, y - 22);
+  ctx.lineTo(x + 12, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = config.render.outline;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#1d1b2e';
+  ctx.fillRect(x - 2, y - 24, 4, 12);
+  ctx.fillRect(x - 6, y - 20, 12, 4);
+  ctx.font = '700 11px Trebuchet MS, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f4efe6';
+  ctx.fillText(tank.name ?? 'RIP', x, y - 38);
 }
 
 function drawClouds(ctx, config, time) {

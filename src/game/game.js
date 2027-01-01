@@ -46,6 +46,9 @@ import {
 import { chooseMove, chooseShot } from '../ai/shooter.js';
 import { aimFromDrag } from '../input/controls.js';
 import { addShake, createCamera, playZoom, updateCamera } from '../render/camera.js';
+import { assignName, reactToHit, stepSpeech, taunt } from './personality.js';
+import { playSfx } from '../audio/sfx.js';
+import { teamHp } from './teams.js';
 import {
   addAmmo,
   airstrikeBombs,
@@ -110,6 +113,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     target: null,
     shells: [],
     weaponMenu: false,
+    slowMo: 0,
+    teamHp: { player: 0, ai: 0 },
 
     activeTank() {
       return game.tanks[game.activeId];
@@ -193,8 +198,13 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     },
 
     update(dt, input) {
+      if (game.slowMo > 0) {
+        game.slowMo -= dt;
+        dt *= 0.35;
+      }
       game.phaseTime += dt;
       game.clock += dt;
+      stepSpeech(game.units ?? [], dt);
       updateCamera(game.camera, dt, cameraFocus(), config);
       stepParticles(dt);
       stepNumbers(dt);
@@ -295,6 +305,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
           angleDeg: side === 'player' ? config.aim.defaultPlayerAngleDeg : config.aim.defaultAiAngleDeg,
         });
         settleTank(tank, game.mask, config, game.waterY);
+        assignName(tank, i);
         game.units.push(tank);
       });
     }
@@ -351,6 +362,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.shopOpen = false;
     game.camera.mode = 'arena';
     game.camera.userLock = 0;
+    taunt(game.activeTank(), game.rng);
+    game.teamHp = { player: teamHp(game.units, 'player'), ai: teamHp(game.units, 'ai') };
 
     if (config.objects.crateEveryTurns > 0
       && game.completedTurns % config.objects.crateEveryTurns === 0) {
@@ -489,6 +502,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       game.shells = [];
       machine.go(States.RESOLVE);
       game.phaseTime = 0;
+      playSfx('fire');
       events.emit('fire', { ownerId: tank.id, weapon: id });
       return;
     }
@@ -502,6 +516,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         path: [{ x, y }], armed: { ready: true },
       };
       game.shells = [game.projectile];
+      playSfx('fire');
       events.emit('fire', { ownerId: tank.id, weapon: id });
       return;
     }
@@ -512,6 +527,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         ownerId: tank.id,
       }));
       game.projectile = game.shells[0];
+      playSfx('fire');
       events.emit('fire', { ownerId: tank.id, weapon: id });
       return;
     }
@@ -525,6 +541,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       y: game.projectile.y,
       life: config.explosion.muzzleSeconds,
     };
+    playSfx('fire');
     events.emit('fire', { ownerId: tank.id, weapon: id });
   }
 
@@ -938,6 +955,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
           game.pickups[tank.side].push(result.weapon);
           game.ammo[tank.side] = addAmmo(game.ammo[tank.side], result.weapon, 1);
         }
+        playSfx('pickup');
         const label = result.kind === 'health' ? `+${result.amount}` : result.kind === 'coin' ? `+${result.amount}c` : 'WEAPON';
         game.damageNumbers.push({
           x: tank.x,
@@ -979,6 +997,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     }
     spawnExplosion(hit.x, hit.y);
     addShake(game.camera, config);
+    playSfx(hit.type === 'water' ? 'splash' : 'explode');
+    if (weapon.craterRadius >= 34) game.camera.zoom = Math.min(config.camera.maxZoom, game.camera.zoom + 0.08);
     game.fx.push(
       { kind: 'flash', x: hit.x, y: hit.y, life: config.explosion.flashSeconds, maxLife: config.explosion.flashSeconds },
       { kind: 'ring', x: hit.x, y: hit.y, life: config.explosion.ringSeconds, maxLife: config.explosion.ringSeconds },
@@ -990,6 +1010,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       if (r.damage > 0) {
         const tank = game.units.find((unit) => unit.id === r.id);
         if (!tank) continue;
+        reactToHit(tank, game.rng, !tank.alive);
+        if (!tank.alive) game.slowMo = 0.9;
         game.damageNumbers.push({
           x: tank.x,
           y: tank.y - 24,
