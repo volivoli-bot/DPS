@@ -66,6 +66,11 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       beginRound();
     },
 
+    /** Build the round-1 world so the menu can draw terrain and tanks. */
+    previewWorld() {
+      prepareWorld();
+    },
+
     nextAfterRound() {
       if (game.score.player >= config.match.roundsToWin || game.score.ai >= config.match.roundsToWin) {
         game.matchWinner = game.score.player > game.score.ai ? 'player' : 'ai';
@@ -163,6 +168,11 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       else if (machine.state === States.ROUND_END) machine.go(States.ROUND_START);
       else if (machine.state === States.MATCH_END) machine.go(States.ROUND_START);
     }
+    prepareWorld();
+    events.emit('roundStart', { round: game.round });
+  }
+
+  function prepareWorld() {
     game.rng = createRng(`${game.seed}:r${game.round}`);
     const generated = generateTerrain(game.rng, config);
     game.mask = generated.mask;
@@ -194,7 +204,6 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.banner = `ROUND ${game.round}`;
     game.phaseTime = 0;
     game.camera.mode = 'arena';
-    events.emit('roundStart', { round: game.round });
   }
 
   function enterTurnBegin() {
@@ -505,5 +514,6 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     game.damageNumbers = game.damageNumbers.filter((n) => n.life > 0);
   }
 
+  game.previewWorld();
   return game;
 }

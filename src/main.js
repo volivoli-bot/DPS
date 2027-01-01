@@ -138,8 +138,9 @@ function render() {
     ctx.translate(game.camera.shakeX, game.camera.shakeY);
     ctx.drawImage(terrainView.canvas, 0, 0);
     if (game.tanks) {
-      drawTank(ctx, game.tanks.player, config, game.activeId === 'player');
-      drawTank(ctx, game.tanks.ai, config, game.activeId === 'ai');
+      const showActive = !game.machine.is(States.MENU, States.ROUND_END, States.MATCH_END);
+      drawTank(ctx, game.tanks.player, config, showActive && game.activeId === 'player');
+      drawTank(ctx, game.tanks.ai, config, showActive && game.activeId === 'ai');
     }
     if (game.machine.state === States.AIM) {
       drawHint(ctx, game.hint, config);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus } from '../src/core/events.js';
 import { States, createStateMachine } from '../src/core/stateMachine.js';
+import { createGame } from '../src/game/game.js';
+import { GAME_CONFIG } from '../src/config/gameConfig.js';
 
 describe('state machine', () => {
   it('walks the M1 turn loop and keeps shop/wave hooks', () => {
@@ -24,5 +26,14 @@ describe('state machine', () => {
   it('rejects illegal jumps', () => {
     const sm = createStateMachine(createEventBus());
     expect(() => sm.go(States.FIRING)).toThrow(/Illegal/);
+  });
+
+  it('prepares terrain and tanks while still on the menu', () => {
+    const game = createGame({ seed: 'menu-preview' });
+    expect(game.machine.state).toBe(States.MENU);
+    expect(game.mask).not.toBeNull();
+    expect(game.tanks.player.alive).toBe(true);
+    expect(game.tanks.ai.alive).toBe(true);
+    expect(GAME_CONFIG.waves.everyNTurns).toBe(3);
   });
 });
