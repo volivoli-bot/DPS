@@ -7,8 +7,11 @@ import { createInput } from './input/controls.js';
 import { createHud } from './ui/hud.js';
 import { createTerrainView } from './render/terrainView.js';
 import {
+  drawAimArrow,
   drawDamageNumbers,
+  drawFx,
   drawHint,
+  drawMuzzle,
   drawParticles,
   drawShell,
   drawSky,
@@ -33,6 +36,8 @@ if (!new URLSearchParams(window.location.search).get('seed')) {
 let game = createGame({ seed, config });
 const terrainView = createTerrainView(config);
 let confirmQueued = false;
+const coachSteps = ['Move ◀▶', 'Aim with ANGLE − / +', 'Set POWER − / +, then FIRE'];
+let coachIndex = Number(localStorage.getItem('dps-coach') ?? '0');
 
 input.attach(() => view);
 input.consumeConfirm = () => {
@@ -52,31 +57,68 @@ hud.onOverlay(() => {
   if (game.machine.state === States.MENU || game.machine.state === States.MATCH_END) {
     seed = seedFromSearch(window.location.search, seed);
     game = createGame({ seed, config });
+    game.difficulty = hud.getDifficulty();
     game.startMatch();
     hud.hideOverlay();
+    maybeCoach();
   } else if (game.machine.state === States.ROUND_END) {
     game.nextAfterRound();
-    if (game.machine.state === States.MATCH_END) {
-      showMatchOverlay();
-    } else {
-      hud.hideOverlay();
-    }
+    if (game.machine.state === States.MATCH_END) showMatchOverlay();
+    else hud.hideOverlay();
   }
 });
 
-hud.showOverlay(
-  'DPS',
-  'Move, aim, fire. Drag to set angle and power. Best of 3.',
-  'PLAY',
-);
+hud.onCoach(() => {
+  coachIndex += 1;
+  if (coachIndex >= coachSteps.length) {
+    localStorage.setItem('dps-coach', 'done');
+    hud.hideCoach();
+  } else {
+    hud.showCoach(coachSteps[coachIndex]);
+  }
+});
+
+hud.onFullscreen(() => {
+  const root = document.documentElement;
+  if (!document.fullscreenElement) root.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+document.getElementById('ios-tip-x')?.addEventListener('click', () => {
+  localStorage.setItem('dps-ios-tip', '1');
+  hud.showIosTip(false);
+});
+
+hud.showOverlay('DPS', 'Move, aim, fire. Best of 3.', 'PLAY', seed);
+maybeIosTip();
+
+function maybeCoach() {
+  if (localStorage.getItem('dps-coach') === 'done') return;
+  coachIndex = 0;
+  hud.showCoach(coachSteps[0]);
+}
+
+function maybeIosTip() {
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: fullscreen)').matches;
+  if (iOS && !standalone && localStorage.getItem('dps-ios-tip') !== '1') hud.showIosTip(true);
+}
+
+function viewportSize() {
+  const vv = window.visualViewport;
+  return {
+    width: Math.round(vv?.width ?? window.innerWidth),
+    height: Math.round(vv?.height ?? window.innerHeight),
+  };
+}
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, config.render.maxDpr);
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
+  const { width: vw, height: vh } = viewportSize();
+  const safeX = 0;
   const scale = Math.min(vw / config.world.width, vh / config.world.height);
-  const cssW = Math.floor(config.world.width * scale);
-  const cssH = Math.floor(config.world.height * scale);
+  const cssW = Math.max(1, Math.floor(config.world.width * scale));
+  const cssH = Math.max(1, Math.floor(config.world.height * scale));
   canvas.style.width = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
   canvas.width = Math.max(1, Math.round(cssW * dpr));
@@ -84,21 +126,20 @@ function resize() {
   view.cssW = cssW;
   view.cssH = cssH;
   view.dpr = dpr;
+  void safeX;
 }
 
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', resize);
+window.visualViewport?.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('scroll', resize);
 resize();
 
 function update(dt) {
   input.held = hud.held;
-  if (hud.held.has('skip')) {
-    game.skipMove();
-    hud.held.delete('skip');
-  }
   if (hud.held.has('fire')) {
-    if (game.machine.state === States.MOVE) game.skipMove();
-    game.fire();
+    if (game.machine.state === States.MOVE) game.confirm();
+    else game.fire();
     hud.held.delete('fire');
   }
   game.handleTaps(input.consumeTaps());
@@ -120,8 +161,9 @@ function showMatchOverlay() {
   const win = game.matchWinner === 'player';
   hud.showOverlay(
     win ? 'VICTORY' : 'DEFEAT',
-    `Match ${game.score.player} – ${game.score.ai}. Seed ${game.seed}`,
+    `Match ${game.score.player} – ${game.score.ai}`,
     'PLAY AGAIN',
+    game.seed,
   );
 }
 
@@ -129,9 +171,9 @@ function render() {
   const sx = canvas.width / config.world.width;
   const sy = canvas.height / config.world.height;
   ctx.setTransform(sx, 0, 0, sy, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  drawSky(ctx, config);
+  drawSky(ctx, config, game.clock ?? 0);
   if (game.mask) {
     terrainView.rebuild(game.mask);
     ctx.save();
@@ -142,11 +184,14 @@ function render() {
       drawTank(ctx, game.tanks.player, config, showActive && game.activeId === 'player');
       drawTank(ctx, game.tanks.ai, config, showActive && game.activeId === 'ai');
     }
-    if (game.machine.state === States.AIM) {
+    if (game.machine.state === States.AIM || game.machine.state === States.MOVE) {
       drawHint(ctx, game.hint, config);
     }
+    if (game.aimArrow && game.tanks) drawAimArrow(ctx, game.tanks.player, game.aimArrow, config);
     drawShell(ctx, game.projectile, config);
-    drawParticles(ctx, game.particles);
+    drawMuzzle(ctx, game.muzzle, config);
+    drawFx(ctx, game.fx, config);
+    drawParticles(ctx, game.particles, config);
     drawDamageNumbers(ctx, game.damageNumbers);
     ctx.restore();
   }

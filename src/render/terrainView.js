@@ -23,10 +23,12 @@ export function createTerrainView(config) {
 function paintMask(image, mask, config) {
   const { width, height } = mask;
   const data = image.data;
-  const top = hexToRgb(config.render.terrainHighlight);
+  const lip = hexToRgb(config.render.terrainLip);
   const mid = hexToRgb(config.render.terrain);
   const dark = hexToRgb(config.render.terrainDark);
   const deep = hexToRgb(config.render.terrainDeep);
+  const rim = hexToRgb(config.render.terrainRim);
+  const rock = hexToRgb(config.render.rock);
   const band = config.terrain.strataBandPx;
 
   for (let x = 0; x < width; x += 1) {
@@ -39,15 +41,26 @@ function paintMask(image, mask, config) {
       }
       const depth = y - surface;
       let rgb = mid;
-      if (depth <= 2) rgb = top;
+      if (depth <= 5) rgb = lip;
       else if (depth > band * 3) rgb = deep;
       else if (Math.floor(depth / band) % 2 === 1) rgb = dark;
-      data[i] = rgb.r;
-      data[i + 1] = rgb.g;
-      data[i + 2] = rgb.b;
+
+      const edge = isEdge(mask, x, y);
+      if (edge && depth > 5) rgb = rim;
+
+      if (!edge && depth > 10 && ((x * 13 + y * 7) % 97) === 0) rgb = rock;
+
+      const shade = 1 - Math.min(0.18, depth / 900);
+      data[i] = Math.round(rgb.r * shade);
+      data[i + 1] = Math.round(rgb.g * shade);
+      data[i + 2] = Math.round(rgb.b * shade);
       data[i + 3] = 255;
     }
   }
+}
+
+function isEdge(mask, x, y) {
+  return !mask.isSolid(x - 1, y) || !mask.isSolid(x + 1, y) || !mask.isSolid(x, y - 1) || !mask.isSolid(x, y + 1);
 }
 
 function hexToRgb(hex) {

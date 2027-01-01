@@ -93,6 +93,15 @@ export function createInput(canvas) {
       if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
       return x;
     },
+    aimAxis() {
+      let angle = 0;
+      let power = 0;
+      if (keys.has('ArrowUp')) angle += 1;
+      if (keys.has('ArrowDown')) angle -= 1;
+      if (keys.has('KeyW') || keys.has('PageUp')) power += 1;
+      if (keys.has('KeyS') || keys.has('PageDown')) power -= 1;
+      return { angle, power };
+    },
     pressed(code) {
       return keys.has(code);
     },
@@ -100,22 +109,19 @@ export function createInput(canvas) {
 }
 
 export function aimFromDrag(tank, pointer, config) {
-  const dx = tank.x - pointer.x;
+  // Drag from the tank: direction is the aim angle, length is power.
+  const dx = pointer.x - tank.x;
   const dy = tank.y - pointer.y;
-  // Pull back like a slingshot: drag opposite the shot.
-  const pullX = pointer.startX - pointer.x;
-  const pullY = pointer.startY - pointer.y;
-  const usePull = Math.hypot(pullX, pullY) > 8;
-  const ax = usePull ? pullX : dx;
-  const ay = usePull ? -pullY : dy;
-  let angle = (Math.atan2(ay, ax) * 180) / Math.PI;
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
   if (angle < 0) angle += 360;
-  if (angle > 180) angle = angle > 270 ? 0 : 180;
-  const dist = Math.hypot(usePull ? pullX : pointer.x - tank.x, usePull ? pullY : pointer.y - tank.y);
+  if (angle > 180) angle = angle >= 270 ? 0 : 180;
+  const dist = Math.hypot(dx, pointer.y - tank.y);
   const power = (dist / config.aim.dragFullPowerPx) * config.aim.maxPower;
   return {
     angleDeg: clamp(angle, config.aim.minAngleDeg, config.aim.maxAngleDeg),
     power: clamp(power, config.aim.minPower, config.aim.maxPower),
+    dx,
+    dy: pointer.y - tank.y,
   };
 }
 

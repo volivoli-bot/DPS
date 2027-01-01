@@ -34,7 +34,8 @@ export function generateTerrain(rng, config) {
 export function slopeDeg(mask, x, dx) {
   const y1 = mask.surfaceY(x);
   const y2 = mask.surfaceY(x + dx);
-  return (Math.atan2(y1 - y2, dx) * 180) / Math.PI;
+  // Use absolute run so a leftward sample on flat ground is 0°, not 180°.
+  return (Math.atan2(y1 - y2, Math.abs(dx) || 1) * 180) / Math.PI;
 }
 
 export function canMoveTo(mask, fromX, toX, config) {

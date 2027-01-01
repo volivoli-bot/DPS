@@ -45,6 +45,11 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     damageNumbers: [],
     camera: createCamera(config),
     wallets: { player: createWallet(config), ai: createWallet(config) },
+    difficulty: config.ai.difficulty,
+    fx: [],
+    muzzle: null,
+    aimArrow: null,
+    clock: 0,
     timerLeft: 0,
     phaseTime: 0,
     banner: '',
@@ -85,6 +90,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       if (machine.is(States.MOVE) && game.activeId === 'player') {
         machine.go(States.AIM);
         game.phaseTime = 0;
+        fireActive();
       } else if (machine.is(States.AIM) && game.activeId === 'player') {
         fireActive();
       }
@@ -111,9 +117,11 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
 
     update(dt, input) {
       game.phaseTime += dt;
+      game.clock += dt;
       updateCamera(game.camera, dt, game.projectile, config);
       stepParticles(dt);
       stepNumbers(dt);
+      stepFx(dt);
 
       if (machine.is(States.MENU, States.ROUND_END, States.MATCH_END)) return;
 
@@ -133,7 +141,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       if (machine.is(States.MOVE, States.AIM) && game.activeId === 'player') {
         tickPlayerTimer(dt);
         if (machine.is(States.MOVE)) updatePlayerMove(dt, input);
-        if (machine.is(States.AIM)) updatePlayerAim(dt, input);
+        if (machine.is(States.MOVE, States.AIM)) updatePlayerAim(dt, input);
         refreshHint();
         return;
       }
@@ -250,22 +258,20 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
 
   function updatePlayerAim(dt, input) {
     const tank = game.tanks.player;
-    if (input.pressed('ArrowUp') || input.pressed('KeyW')) {
-      tank.power += config.input.keyPowerSpeed * dt;
-    }
-    if (input.pressed('ArrowDown') || input.pressed('KeyS')) {
-      tank.power -= config.input.keyPowerSpeed * dt;
-    }
-    if (input.pressed('ArrowLeft') || input.pressed('KeyA')) {
-      tank.angleDeg += config.input.keyAngleSpeed * dt;
-    }
-    if (input.pressed('ArrowRight') || input.pressed('KeyD')) {
-      tank.angleDeg -= config.input.keyAngleSpeed * dt;
-    }
-    if (input.pointer.dragging || input.pointer.down) {
+    const aimKeys = input.aimAxis?.() ?? { angle: 0, power: 0 };
+    tank.angleDeg += aimKeys.angle * config.input.keyAngleSpeed * dt;
+    tank.power += aimKeys.power * config.input.keyPowerSpeed * dt;
+    if (input.held?.has('angle-up')) tank.angleDeg += config.input.keyAngleSpeed * dt;
+    if (input.held?.has('angle-down')) tank.angleDeg -= config.input.keyAngleSpeed * dt;
+    if (input.held?.has('power-up')) tank.power += config.input.keyPowerSpeed * dt;
+    if (input.held?.has('power-down')) tank.power -= config.input.keyPowerSpeed * dt;
+    if (input.pointer.dragging) {
       const aim = aimFromDrag(tank, input.pointer, config);
       tank.angleDeg = aim.angleDeg;
       tank.power = aim.power;
+      game.aimArrow = { x: input.pointer.x, y: input.pointer.y };
+    } else {
+      game.aimArrow = null;
     }
     clampAim(tank, config);
     if (input.consumeConfirm?.()) game.fire();
@@ -303,6 +309,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         wind: game.wind,
         config,
         rng: game.rng,
+        difficulty: game.difficulty,
       });
       tank._shot = shot;
       tank.angleDeg = shot.angleDeg;
@@ -322,7 +329,13 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
     const tank = game.activeTank();
     clampAim(tank, config);
     game.projectile = spawnProjectile(tank, config);
+    game.muzzle = {
+      x: game.projectile.x,
+      y: game.projectile.y,
+      life: config.explosion.muzzleSeconds,
+    };
     game.hint = [];
+    game.aimArrow = null;
     game.camera.mode = 'shell';
     machine.go(States.FIRING);
     game.phaseTime = 0;
@@ -355,6 +368,10 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       if (config.terrain.collapseColumns) game.mask.collapseColumns();
       spawnExplosion(hit.x, hit.y);
       addShake(game.camera, config);
+      game.fx.push(
+        { kind: 'flash', x: hit.x, y: hit.y, life: config.explosion.flashSeconds, maxLife: config.explosion.flashSeconds },
+        { kind: 'ring', x: hit.x, y: hit.y, life: config.explosion.ringSeconds, maxLife: config.explosion.ringSeconds },
+      );
       const results = applyExplosionDamage(
         [game.tanks.player, game.tanks.ai],
         hit,
@@ -453,7 +470,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
   }
 
   function refreshHint() {
-    if (!machine.is(States.AIM)) {
+    if (!machine.is(States.AIM, States.MOVE) || game.activeId !== 'player') {
       game.hint = [];
       return;
     }
@@ -484,6 +501,7 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       const a = (Math.PI * 2 * i) / n + game.rng.range(-0.2, 0.2);
       const sp = config.explosion.particleSpeed * game.rng.range(0.35, 1);
       game.particles.push({
+        kind: 'spark',
         x,
         y,
         vx: Math.cos(a) * sp,
@@ -494,6 +512,43 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
         color: game.rng.next() < 0.5 ? '#ffb703' : '#fb8500',
       });
     }
+    for (let i = 0; i < config.explosion.debrisCount; i += 1) {
+      const a = game.rng.range(0, Math.PI * 2);
+      const sp = config.explosion.particleSpeed * game.rng.range(0.4, 1.1);
+      game.particles.push({
+        kind: 'debris',
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 80,
+        r: game.rng.range(2, 4),
+        life: config.explosion.particleLife,
+        maxLife: config.explosion.particleLife,
+        color: '#5c3018',
+      });
+    }
+    for (let i = 0; i < config.explosion.smokeCount; i += 1) {
+      game.particles.push({
+        kind: 'smoke',
+        x: x + game.rng.range(-8, 8),
+        y: y + game.rng.range(-8, 8),
+        vx: game.rng.range(-20, 20),
+        vy: game.rng.range(-50, -10),
+        r: game.rng.range(8, 16),
+        life: config.explosion.smokeLife,
+        maxLife: config.explosion.smokeLife,
+        color: '#463e4e',
+      });
+    }
+  }
+
+  function stepFx(dt) {
+    for (const item of game.fx) item.life -= dt;
+    game.fx = game.fx.filter((item) => item.life > 0);
+    if (game.muzzle) {
+      game.muzzle.life -= dt;
+      if (game.muzzle.life <= 0) game.muzzle = null;
+    }
   }
 
   function stepParticles(dt) {
@@ -501,7 +556,8 @@ export function createGame({ seed, config = GAME_CONFIG, events = createEventBus
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += config.physics.gravity * 0.35 * dt;
+      p.vy += (p.kind === 'smoke' ? 20 : config.physics.gravity * 0.35) * dt;
+      if (p.kind === 'smoke') p.r += 8 * dt;
     }
     game.particles = game.particles.filter((p) => p.life > 0);
   }

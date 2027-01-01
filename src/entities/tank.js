@@ -28,6 +28,8 @@ export function tryMoveTank(tank, dir, dt, mask, config, canMoveTo) {
   if (!canMoveTo(mask, tank.x, nextX, config)) return 0;
   const used = Math.abs(nextX - tank.x);
   tank.x = nextX;
+  tank.facing = Math.sign(dir) || tank.facing;
+  tank.treadPhase = (tank.treadPhase ?? 0) + used;
   settleTank(tank, mask, config);
   tank.fuel = Math.max(0, tank.fuel - used);
   return used;

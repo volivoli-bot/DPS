@@ -10,9 +10,9 @@ The game is static files only: open `index.html` from any static host (including
 2. Landscape works best. On a phone, rotate if asked.
 3. Press **PLAY**. A seed is written into the URL as `?seed=` so a map can be shared.
 
-**Move phase.** Drive with `A`/`D` or the on-screen arrows. Fuel is limited. Slopes steeper than the configured max cannot be climbed. `Space` / **SKIP** ends the move.
+**Move.** Hold the on-screen ◀ ▶ buttons, or use `A`/`D` and the arrow keys. Both directions work. Fuel is limited. Slopes steeper than the configured max cannot be climbed.
 
-**Aim phase.** Set angle and power with the arrow keys / `W` `S`, or drag on the canvas (slingshot pull). The dotted hint shows only the first part of the arc. `Space` / **FIRE** shoots.
+**Aim.** Use the ANGLE − / + and POWER − / + buttons, `↑`/`↓` for angle, and `W`/`S` or Page Up/Down for power. Dragging from the tank still aims. The dotted hint shows only the first part of the arc. **FIRE**, `Space`, or `Enter` shoots.
 
 Watch the enemy turn, then repeat. A round ends when a tank is destroyed or falls off the map. The match is best of 3.
 
@@ -22,7 +22,7 @@ Keyboard, mouse, and touch are all supported.
 
 Every gameplay number lives in [`src/config/gameConfig.js`](src/config/gameConfig.js): gravity, power curve, fuel, slope limit, crater size, damage falloff, hint length, AI noise, wave interval, shop flags, colors, and the rest.
 
-Design notes: [`docs/GDD.md`](docs/GDD.md).
+Design notes: [`docs/GDD.md`](docs/GDD.md), [`docs/FIX-M1.md`](docs/FIX-M1.md), [`docs/WORMS-PASS.md`](docs/WORMS-PASS.md).
 
 ## Develop
 
